@@ -37,13 +37,44 @@ const LABELS: Record<string, (m: Record<string, unknown> | null) => string> = {
   'client.interaction_logged': (m) => `Interaction logged${m?.type ? ` (${String(m.type).toLowerCase()})` : ''}`,
   'contact.created': () => 'Contact added',
   'contact.updated': () => 'Contact updated',
+  'agreement.version_saved': () => 'Agreement draft saved',
+  'auth.password_reset': () => 'Password reset',
+  'auth.password_reset_requested': () => 'Password reset requested',
+  'client.exported': () => 'Client data exported',
+  'contact.erased': () => 'Contact erased',
+  'gateway.checkout_started': () => 'Client started an online payment',
+  'gateway.connected': () => 'Payment gateway connected',
+  'gateway.disconnected': () => 'Payment gateway disconnected',
+  'invoice.payment_notice': () => 'Client says they paid',
+  'portal.password_changed': () => 'Client changed their password',
+  'portal.signed_in': () => 'Client signed in to the portal',
+  'project.client_access_updated': () => 'Client access changed',
+  'proposal.duplicated': () => 'Proposal duplicated',
+  'proposal.version_created': () => 'New proposal version',
+  'proposal.version_saved': () => 'Proposal draft saved',
+  'scope.version_created': () => 'New scope version',
+  'scope.version_saved': () => 'Scope draft saved',
+  'task.assigned': () => 'Task assigned',
+  'task.completed_by_client': () => 'Client completed a task',
+  'task.created': () => 'Task created',
+  'task.dependency_added': () => 'Task dependency added',
+  'task.dependency_removed': () => 'Task dependency removed',
+  'template.archived': () => 'Template archived',
+  'template.created': () => 'Template created',
+  'workspace.exported': () => 'Workspace exported',
+  'workspace.logo_removed': () => 'Logo removed',
+  'workspace.logo_updated': () => 'Logo updated',
+  'workspace.profile_updated': () => 'Business profile updated',
+  'time.logged': (m) => (typeof m?.minutes === 'number' ? `${fmtMinutes(m.minutes)} logged` : 'Time logged'),
+  'time.deleted': () => 'Time entry deleted',
+  'time.billed': (m) => (typeof m?.minutes === 'number' ? `${fmtMinutes(m.minutes)} billed` : 'Hours billed'),
   'contact.archived': () => 'Contact archived',
   'contact.primary_changed': () => 'Primary contact changed',
-  'engagement.created': () => 'Engagement created',
-  'engagement.updated': () => 'Engagement updated',
+  'engagement.created': () => 'Lead created',
+  'engagement.updated': () => 'Lead updated',
   'engagement.stage_changed': (m) => `Moved to ${m?.toName ? String(m.toName) : 'a new stage'}`,
-  'engagement.archived': () => 'Engagement archived',
-  'engagement.restored': () => 'Engagement restored',
+  'engagement.archived': () => 'Lead archived',
+  'engagement.restored': () => 'Lead restored',
   'engagement.requirement_added': () => 'Requirement added',
   'proposal.created': () => 'Proposal created',
   'proposal.shared': () => 'Proposal shared',
@@ -80,7 +111,10 @@ const LABELS: Record<string, (m: Record<string, unknown> | null) => string> = {
   'payment.reversed': () => 'Payment reversed',
 };
 
-export const describeAction = (action: string, meta: Record<string, unknown> | null) => LABELS[action]?.(meta) ?? action;
+const fmtMinutes = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+/** Unknown codes still read as words: "change_request.client_approved" → "Change request client approved". */
+const humanize = (action: string) => { const t = action.replace(/[._]/g, ' ').replace(/\bengagement\b/g, 'lead'); return t.charAt(0).toUpperCase() + t.slice(1); };
+export const describeAction = (action: string, meta: Record<string, unknown> | null) => LABELS[action]?.(meta) ?? humanize(action);
 
 export const fmtBytes = (n: number) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(n < 10240 ? 1 : 0)} KB` : `${(n / 1048576).toFixed(1)} MB`);
 

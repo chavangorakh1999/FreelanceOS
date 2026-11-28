@@ -1,6 +1,7 @@
 'use client';
 
-import { useUnsavedChanges } from '@/lib/unsaved';
+import { blankIn, useAutosave, useUnsavedChanges } from '@/lib/unsaved';
+import { SaveState } from '@/components/save-state';
 import { WhoSees } from '@/components/who-sees';
 import { Crumbs } from '@/components/crumbs';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -16,6 +17,9 @@ import { Badge, Button, Card, Dialog, ErrorNote, Field, Input, PageHeader, Selec
 import { api, ApiError, downloadFile, ProposalDetail, ProposalVersion, unlessNotFound } from '@/lib/api';
 import { fmtDate, fmtDateTime, fmtMoney, trimDecimal } from '@/lib/format';
 import type { CommentItem } from '@/lib/portal-api';
+
+/** Fields the server requires: autosave waits while any is blank. */
+const AUTOSAVE_REQUIRED = ['title', 'description', 'label'];
 
 const PRICING = ['FIXED', 'MILESTONE', 'HOURLY', 'DAILY', 'TIME_AND_MATERIALS', 'RETAINER', 'HYBRID'];
 const CURRENCIES = ['INR', 'USD', 'EUR', 'GBP', 'AED', 'AUD', 'CAD', 'SGD'];
@@ -198,9 +202,11 @@ function DraftEditor({ proposalId, clientId, version: v, onChanged }: { proposal
   const pctSum = terms.length > 0 && terms.every((t) => t.percent !== '') ? terms.reduce((s, t) => s + pctToBps(t.percent), 0) : null;
 
   const save = useMutation({
-    mutationFn: () => api(`/proposals/${proposalId}/versions/${v.versionNumber}`, { method: 'PUT', body: payload }),
-    onSuccess: () => { setSaved(JSON.stringify(payload)); void qc.invalidateQueries({ queryKey: ['proposal', proposalId] }); },
+    mutationFn: (body: string) => api(`/proposals/${proposalId}/versions/${v.versionNumber}`, { method: 'PUT', body: JSON.parse(body) }),
+    onSuccess: (_, body) => { setSaved(body); void qc.invalidateQueries({ queryKey: ['proposal', proposalId] }); },
   });
+  const current = JSON.stringify(payload);
+  useAutosave(current, saved, save.mutate, { pending: save.isPending, enabled: !sharing && !blankIn(payload, AUTOSAVE_REQUIRED) });
   // Nobody at the client can see proposals yet? Sharing invites the primary contact in the same step.
   const portal = useQuery({ queryKey: ['client-portal', clientId], queryFn: () => api<{ contacts: { contactId: string; name: string; email: string | null; isPrimary: boolean; membership: { status: string } | null; invitation: { status: string } | null }[] }>(`/clients/${clientId}/portal`) });
   const reachable = portal.data?.contacts.some((c) => c.membership?.status === 'ACTIVE' || c.invitation?.status === 'PENDING');
@@ -224,7 +230,7 @@ function DraftEditor({ proposalId, clientId, version: v, onChanged }: { proposal
       <div className="flex flex-wrap items-center gap-2">
         <ProposalBadge status="DRAFT" />
         <span className="text-[13px] text-muted">Version {v.versionNumber} is a draft. It becomes locked when you share it.</span>
-        {dirty && <Badge tone="warn">Unsaved changes</Badge>}
+        <span className="ml-auto"><SaveState dirty={dirty} pending={save.isPending} failed={save.isError} onSave={() => save.mutate(current)} /></span>
       </div>
       {(unfinished.length > 0 || summaryUnfinished) && (
         <p role="status" className="rounded-control bg-warn-soft px-4 py-3 text-warn-ink">
@@ -307,8 +313,7 @@ function DraftEditor({ proposalId, clientId, version: v, onChanged }: { proposal
 
       <ErrorNote error={save.error && !problems(save.error) ? save.error : null} />
       <div className="sticky bottom-4 flex flex-wrap items-center justify-end gap-2 rounded-card border border-line bg-card/95 p-3 shadow-[var(--cast-stock-lift)] backdrop-blur">
-        {save.isSuccess && !dirty && <span role="status" className="mr-auto text-sm text-ok-ink">Draft saved</span>}
-        <Button onClick={() => save.mutate()} disabled={save.isPending || !dirty}>{save.isPending ? 'Saving…' : 'Save draft'}</Button>
+
         <Button variant="primary" onClick={() => { share.reset(); setSharing(true); }}>Share with client…</Button>
       </div>
 

@@ -82,8 +82,10 @@ function Overview() {
   );
 }
 
+const VIEWS = ['', 'open', 'overdue', 'paid', 'draft', 'void'];
 function Invoices() {
-  const [view, setView] = useState('');
+  const params = useSearchParams();
+  const [view, setView] = useState(VIEWS.includes(params.get('view') ?? '') ? params.get('view')! : ''); // ?view=overdue from the dashboard
   const [page, setPage] = useState(1);
   const [peek, setPeek] = useState<string | null>(null);
   const list = useQuery({ queryKey: ['invoices', view, page], queryFn: () => api<Paged<InvoiceSummary>>('/invoices', { query: { view, page } }), placeholderData: (p) => p });

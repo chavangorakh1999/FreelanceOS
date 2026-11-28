@@ -22,13 +22,30 @@ describe('describeAction', () => {
     expect(describeAction('engagement.stage_changed', { toName: 'Proposal' })).toBe('Moved to Proposal');
     expect(describeAction('client.created', { name: 'Acme' })).toBe('Client created: Acme');
   });
-  it('falls back to the raw action for unknown events', () => {
-    expect(describeAction('something.new', null)).toBe('something.new');
+  it('reads unknown events as words rather than codes', () => {
+    expect(describeAction('something.new', null)).toBe('Something new');
   });
 });
 
 describe('trimDecimal', () => {
   it('keeps whole numbers whole and trims only after the point', () => {
     expect(['90', '10', '100', '90.0000', '2.5000', '0.5', '0', '0.0000'].map(trimDecimal)).toEqual(['90', '10', '100', '90', '2.5', '0.5', '0', '0']);
+  });
+});
+
+describe('activity labels', () => {
+  it('reads every action as words, including ones without a label', () => {
+    expect(describeAction('time.billed', { minutes: 135 })).toBe('2:15 billed');
+    expect(describeAction('proposal.version_saved', null)).toBe('Proposal draft saved');
+    expect(describeAction('engagement.created', null)).toBe('Lead created');
+    expect(describeAction('change_request.client_approved', null)).toBe('Change request client approved');
+  });
+});
+
+describe('autosave waits for required fields', () => {
+  it('finds a blank required field at any depth', async () => {
+    const { blankIn } = await import('./unsaved');
+    expect(blankIn({ lines: [{ description: 'Build' }, { description: ' ' }] }, ['description'])).toBe(true);
+    expect(blankIn({ lines: [{ description: 'Build' }], notes: '' }, ['description'])).toBe(false);
   });
 });

@@ -63,9 +63,11 @@ export function UploadDialog({ open, onClose, scope = {} }: { open: boolean; onC
   const [file, setFile] = useState<File | null>(null);
   const [f, setF] = useState({ title: '', category: 'OTHER' as DocumentCategory, clientId: '', description: '' });
   const fixedClient = !!scope.clientId || !!scope.link;
+  const [share, setShare] = useState(false); // private unless the user says so, here or later on the file page
   const clients = useQuery({ queryKey: ['clients', 'all'], queryFn: () => api<Paged<Client>>('/clients', { query: { pageSize: 100 } }), enabled: open && !fixedClient });
+  const canShare = fixedClient || !!f.clientId;
   const m = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       const form = new FormData();
       form.append('file', file!);
       if (f.title.trim()) form.append('title', f.title.trim());
@@ -74,13 +76,15 @@ export function UploadDialog({ open, onClose, scope = {} }: { open: boolean; onC
       const clientId = scope.clientId ?? f.clientId;
       if (clientId) form.append('clientId', clientId);
       if (scope.link) { form.append('linkType', scope.link.type); form.append('linkId', scope.link.id); }
-      return upload<{ id: string }>('/documents', form);
+      const doc = await upload<{ id: string }>('/documents', form);
+      if (share && canShare) await api(`/documents/${doc.id}/sharing`, { body: { shared: true } });
+      return doc;
     },
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['documents'] }); setFile(null); setF({ title: '', category: 'OTHER', clientId: '', description: '' }); if (fileRef.current) fileRef.current.value = ''; onClose(); },
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['documents'] }); setFile(null); setShare(false); setF({ title: '', category: 'OTHER', clientId: '', description: '' }); if (fileRef.current) fileRef.current.value = ''; onClose(); },
   });
   return (
     <Dialog open={open} onClose={() => { m.reset(); onClose(); }} title="Upload a document"
-      footer={<><Button onClick={() => { m.reset(); onClose(); }}>Cancel</Button><Button variant="primary" type="submit" form="upload-doc" disabled={!file || m.isPending}>{m.isPending ? 'Uploading…' : 'Upload'}</Button></>}>
+      footer={<><Button onClick={() => { m.reset(); onClose(); }}>Cancel</Button><Button variant="primary" type="submit" form="upload-doc" disabled={!file || m.isPending}>{m.isPending ? 'Uploading…' : share && canShare ? 'Upload and share' : 'Upload'}</Button></>}>
       <form id="upload-doc" className="grid gap-4" onSubmit={(e) => { e.preventDefault(); if (file) m.mutate(); }}>
         <Field label="File" hint="PDF, images, Word, Excel, PowerPoint, text or CSV, up to 20 MB. Files stay private until you share them.">
           {(id, d) => <input ref={fileRef} id={id} aria-describedby={d} type="file" accept={ACCEPT} required className="block w-full text-sm file:mr-3 file:h-9 file:rounded-control file:border-0 file:bg-paper-3 file:px-3 file:text-sm file:font-medium"
@@ -92,6 +96,8 @@ export function UploadDialog({ open, onClose, scope = {} }: { open: boolean; onC
           {!fixedClient && <Field label="Client" hint="Needed to share it later.">{(id, d) => <Select id={id} aria-describedby={d} value={f.clientId} onChange={(e) => setF({ ...f, clientId: e.target.value })}><option value="">Internal (no client)</option>{clients.data?.items.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>}</Field>}
         </div>
         <Field label="Description (optional)">{(id) => <Textarea id={id} rows={2} maxLength={2000} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} />}</Field>
+        {canShare && <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 size-4 accent-accent" checked={share} onChange={(e) => setShare(e.target.checked)} />
+          <span><span className="font-medium">Share with the client now</span><span className="block text-[13px] text-muted">People at the client with portal access{scope.link?.type === 'project' ? ' to this project' : ''} can download it.</span></span></label>}
         <ErrorNote error={m.error} />
       </form>
     </Dialog>

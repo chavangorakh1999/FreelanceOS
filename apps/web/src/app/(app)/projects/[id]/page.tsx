@@ -1,5 +1,6 @@
 'use client';
 
+import { ChevronRight } from 'lucide-react';
 import { Crumbs } from '@/components/crumbs';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
@@ -22,6 +23,10 @@ import type { CommentItem } from '@/lib/portal-api';
 // Everything after the lead lives here, in the order the work happens.
 const TABS = [['overview', 'Overview'], ['proposals', 'Proposals'], ['agreements', 'Agreements'], ['scope', 'Scope'], ['work', 'Work'], ['time', 'Time'], ['changes', 'Changes'], ['invoices', 'Invoices'], ['documents', 'Documents']] as const;
 type Tab = (typeof TABS)[number][0];
+/** Six sections, not nine: the paperwork that defines the deal shares one, as steps in order. */
+const DEAL: Tab[] = ['proposals', 'agreements', 'scope', 'changes'];
+const SECTIONS = [['overview', 'Overview'], ['deal', 'Deal'], ['work', 'Work'], ['time', 'Time'], ['invoices', 'Invoices'], ['documents', 'Documents']] as const;
+const sectionOf = (t: Tab) => (DEAL.includes(t) ? 'deal' : t);
 const NEXT: Record<ProjectStatus, ProjectStatus[]> = { PLANNING: ['ACTIVE', 'CANCELLED'], ACTIVE: ['ON_HOLD', 'COMPLETED', 'CANCELLED'], ON_HOLD: ['ACTIVE', 'CANCELLED'], COMPLETED: [], CANCELLED: [] };
 const label = (s: string) => s.charAt(0) + s.slice(1).toLowerCase().replace(/_/g, ' ');
 
@@ -57,12 +62,29 @@ function ProjectView() {
       {closed && <p className="rounded-control bg-stat px-4 py-3 text-ink-2">This project is {p.status.toLowerCase()}. Everything is preserved and read-only.</p>}
 
       <div role="tablist" aria-label="Project sections" className="-mt-2 flex gap-1 overflow-x-auto border-b border-line no-scrollbar">
-        {TABS.map(([k, name]) => (
-          <button key={k} role="tab" type="button" aria-selected={tab === k} onClick={() => go(k)}
-            className={`-mb-px h-11 border-b-2 px-4 text-sm font-medium ${tab === k ? 'border-accent text-ink' : 'border-transparent text-muted hover:text-ink'}`}>
-            {name}{k === 'changes' && p.openChangeRequests > 0 && <span className="ml-2 rounded-full bg-warn-soft px-2 py-0.5 text-xs text-warn-ink">{p.openChangeRequests}</span>}
-          </button>))}
+        {SECTIONS.map(([k, name]) => {
+          const on = sectionOf(tab) === k;
+          // Deal opens where the project is: the proposal until there is an agreed scope, then the scope.
+          const target: Tab = k === 'deal' ? (p.openChangeRequests > 0 ? 'changes' : p.baseline ? 'scope' : 'proposals') : k;
+          return (
+            <button key={k} role="tab" type="button" aria-selected={on} onClick={() => go(target)}
+              className={`-mb-px h-11 border-b-2 px-4 text-sm font-medium ${on ? 'border-accent text-ink' : 'border-transparent text-muted hover:text-ink'}`}>
+              {name}{k === 'deal' && p.openChangeRequests > 0 && <span className="ml-2 rounded-full bg-warn-soft px-2 py-0.5 text-xs text-warn-ink">{p.openChangeRequests}</span>}
+            </button>);
+        })}
       </div>
+      {DEAL.includes(tab) && (
+        <div role="tablist" aria-label="Deal steps" className="-mt-2 flex flex-wrap items-center gap-1 text-sm">
+          {DEAL.map((k, i) => (
+            <span key={k} className="flex items-center gap-1">
+              {i > 0 && <ChevronRight size={14} aria-hidden="true" className="text-muted" />}
+              <button role="tab" type="button" aria-selected={tab === k} onClick={() => go(k)}
+                className={`h-8 rounded-control px-3 font-medium ${tab === k ? 'bg-paper-3 text-ink' : 'text-muted hover:bg-paper-2 hover:text-ink'}`}>
+                {TABS.find(([t]) => t === k)![1]}{k === 'changes' && p.openChangeRequests > 0 && <span className="ml-1.5 text-warn-ink">{p.openChangeRequests}</span>}
+              </button>
+            </span>))}
+        </div>
+      )}
 
       {tab === 'overview' && (
         <div className="flex flex-col gap-6">

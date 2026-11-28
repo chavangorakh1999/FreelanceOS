@@ -1,6 +1,7 @@
 'use client';
 
-import { useUnsavedChanges } from '@/lib/unsaved';
+import { blankIn, useAutosave, useUnsavedChanges } from '@/lib/unsaved';
+import { SaveState } from '@/components/save-state';
 import { WhoSees } from '@/components/who-sees';
 import { Crumbs } from '@/components/crumbs';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -16,6 +17,9 @@ import { Badge, Button, Card, Dialog, ErrorNote, Field, Input, PageHeader, Selec
 import { hasPlaceholder } from '@freelanceos/shared';
 import { AgreementDetail, AgreementVersion, api, ApiError, downloadFile, fetchBlobUrl, Signer, unlessNotFound } from '@/lib/api';
 import { fmtDate, fmtDateTime } from '@/lib/format';
+
+/** Fields the server requires: autosave waits while any is blank. */
+const AUTOSAVE_REQUIRED = ['heading', 'body', 'name', 'title'];
 
 const label = (s: string) => s.charAt(0) + s.slice(1).toLowerCase().replace(/_/g, ' ');
 const problems = (e: unknown): string[] | null => (e instanceof ApiError && Array.isArray(e.details) ? (e.details as string[]) : null);
@@ -111,7 +115,9 @@ function DraftEditor({ agreementId, clientId, version: v, onChanged }: { agreeme
   const [saved, setSaved] = useState(() => JSON.stringify(payload));
   const dirty = JSON.stringify(payload) !== saved;
   useUnsavedChanges(dirty);
-  const save = useMutation({ mutationFn: () => api(`/agreements/${agreementId}/versions/${v.versionNumber}`, { method: 'PUT', body: payload }), onSuccess: () => { setSaved(JSON.stringify(payload)); onChanged(); } });
+  const save = useMutation({ mutationFn: (body: string) => api(`/agreements/${agreementId}/versions/${v.versionNumber}`, { method: 'PUT', body: JSON.parse(body) }), onSuccess: (_, body) => { setSaved(body); onChanged(); } });
+  const current = JSON.stringify(payload);
+  useAutosave(current, saved, save.mutate, { pending: save.isPending, enabled: !confirm && !blankIn(payload, AUTOSAVE_REQUIRED) });
   const send = useMutation({
     mutationFn: async () => { await api(`/agreements/${agreementId}/versions/${v.versionNumber}`, { method: 'PUT', body: payload }); return api(`/agreements/${agreementId}/versions/${v.versionNumber}/send`, { method: 'POST' }); },
     onSuccess: () => { setConfirm(false); onChanged(); },
@@ -122,7 +128,7 @@ function DraftEditor({ agreementId, clientId, version: v, onChanged }: { agreeme
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center gap-2"><AgreementBadge status="DRAFT" />{dirty && <Badge tone="warn">Unsaved changes</Badge>}</div>
+      <div className="flex flex-wrap items-center gap-2"><AgreementBadge status="DRAFT" /><span className="ml-auto"><SaveState dirty={dirty} pending={save.isPending} failed={save.isError} onSave={() => save.mutate(current)} /></span></div>
       <p className="rounded-control bg-stat px-4 py-3 text-[13px] text-ink-2">Template clauses are a generic starting point, not legal advice. Review and edit every clause (and replace any <code>[BRACKETED]</code> text) before sending. Once sent, the content is locked.</p>
 
       <Card className="p-6" aria-labelledby="signers-h">
@@ -150,7 +156,6 @@ function DraftEditor({ agreementId, clientId, version: v, onChanged }: { agreeme
       <ErrorNote error={save.error} />
       <div className="sticky bottom-4 flex flex-wrap items-center justify-end gap-2 rounded-card border border-line bg-card/95 p-3 shadow-[var(--cast-stock-lift)] backdrop-blur">
         {unfinished > 0 && <span className="mr-auto text-sm text-warn-ink" role="status">Bracketed placeholders remain in {unfinished} {unfinished === 1 ? 'clause' : 'clauses'}</span>}
-        <Button onClick={() => save.mutate()} disabled={save.isPending || !dirty}>{save.isPending ? 'Saving…' : 'Save draft'}</Button>
         <Button variant="primary" onClick={() => { send.reset(); setConfirm(true); }}>Send for signature…</Button>
       </div>
       <Dialog open={confirm} onClose={() => setConfirm(false)} title="Send for signature"

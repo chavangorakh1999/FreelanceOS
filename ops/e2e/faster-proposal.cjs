@@ -51,7 +51,7 @@ const ok = (m) => console.log('✓ ' + m);
 
   // Copy a past proposal into another project.
   await p.goto(`${WEB}/projects`); await p.getByText('Store locator').first().click(); await p.waitForURL(/projects\/[0-9a-f-]{36}/);
-  await p.getByRole('tab', { name: 'Proposals' }).click(); await p.getByRole('button', { name: 'New proposal' }).first().click();
+  await p.getByRole('tab', { name: 'Deal' }).click(); await p.getByRole('tab', { name: 'Proposals' }).click(); await p.getByRole('button', { name: 'New proposal' }).first().click();
   const cd = p.locator('dialog[open]');
   const pastValue = await cd.getByLabel('Start from').locator('option').filter({ hasText: /Billing portal rebuild \(Northwind Labs\)/ }).first().getAttribute('value');
   await cd.getByLabel('Start from').selectOption(pastValue);

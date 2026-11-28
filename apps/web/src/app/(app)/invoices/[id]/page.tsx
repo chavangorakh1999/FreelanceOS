@@ -1,7 +1,8 @@
 'use client';
 
 import type { Profile } from '@/components/business-profile';
-import { useUnsavedChanges } from '@/lib/unsaved';
+import { blankIn, useAutosave, useUnsavedChanges } from '@/lib/unsaved';
+import { SaveState } from '@/components/save-state';
 import { WhoSees } from '@/components/who-sees';
 import { Crumbs } from '@/components/crumbs';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -15,6 +16,9 @@ import { InvoiceBadge } from '@/components/status';
 import { Badge, Button, Card, Dialog, ErrorNote, Field, Input, PageHeader, Select, Spinner, Stat, Table, Td, Textarea, Th } from '@/components/ui';
 import { api, ApiError, AuditEvent, downloadFile, InvoiceDetail, unlessNotFound } from '@/lib/api';
 import { describeAction, fmtDate, fmtDateTime, fmtMoney, trimDecimal } from '@/lib/format';
+
+/** Fields the server requires: autosave waits while any is blank. */
+const AUTOSAVE_REQUIRED = ['description'];
 
 const label = (s: string) => s.charAt(0) + s.slice(1).toLowerCase().replace(/_/g, ' ');
 const problems = (e: unknown): string[] | null => (e instanceof ApiError && Array.isArray(e.details) ? (e.details as string[]) : null);
@@ -177,13 +181,15 @@ function DraftEditor({ invoice: inv, onSaved, onIssue, onDeleted }: { invoice: I
     catch (e) { return { ok: false as const, message: (e as Error).message }; }
   }, [payload, currency]);
 
-  const save = useMutation({ mutationFn: () => api(`/invoices/${inv.id}`, { method: 'PUT', body: payload }), onSuccess: () => { setSaved(JSON.stringify(payload)); onSaved(); } });
+  const save = useMutation({ mutationFn: (body: string) => api(`/invoices/${inv.id}`, { method: 'PUT', body: JSON.parse(body) }), onSuccess: (_, body) => { setSaved(body); onSaved(); } });
+  const current = JSON.stringify(payload);
+  useAutosave(current, saved, save.mutate, { pending: save.isPending, enabled: !blankIn(payload, AUTOSAVE_REQUIRED) });
   const del = useMutation({ mutationFn: () => api(`/invoices/${inv.id}`, { method: 'DELETE' }), onSuccess: onDeleted });
   const upd = (i: number, patch: Partial<Line>) => setLines((a) => a.map((x, k) => (k === i ? { ...x, ...patch } : x)));
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2"><span className="text-[13px] text-muted">This is a draft. It gets its number and becomes locked when you issue it.</span>{dirty && <Badge tone="warn">Unsaved changes</Badge>}</div>
+      <div className="flex flex-wrap items-center gap-2"><span className="text-[13px] text-muted">This is a draft. It gets its number and becomes locked when you issue it.</span><span className="ml-auto"><SaveState dirty={dirty} pending={save.isPending} failed={save.isError} onSave={() => save.mutate(current)} /></span></div>
       <Card className="p-6" aria-labelledby="lines-h">
         <h2 id="lines-h" className="mb-4 text-lg font-semibold">Lines</h2>
         <div className="flex flex-col gap-4">
@@ -218,9 +224,7 @@ function DraftEditor({ invoice: inv, onSaved, onIssue, onDeleted }: { invoice: I
       <ErrorNote error={save.error ?? del.error} />
       <div className="sticky bottom-4 flex flex-wrap items-center justify-end gap-2 rounded-card border border-line bg-card/95 p-3 shadow-[var(--cast-stock-lift)] backdrop-blur">
         <Button variant="ghost" className="mr-auto" onClick={() => setDeleting(true)}>Delete draft</Button>
-        {save.isSuccess && !dirty && <span role="status" className="text-sm text-ok-ink">Draft saved</span>}
-        <Button onClick={() => save.mutate()} disabled={save.isPending || !dirty}>{save.isPending ? 'Saving…' : 'Save draft'}</Button>
-        <Button variant="primary" onClick={() => (dirty ? save.mutate(undefined, { onSuccess: onIssue }) : onIssue())} disabled={save.isPending}>Issue invoice…</Button>
+        <Button variant="primary" onClick={() => (dirty ? save.mutate(current, { onSuccess: onIssue }) : onIssue())} disabled={save.isPending}>Issue invoice…</Button>
       </div>
       <Dialog open={deleting} onClose={() => setDeleting(false)} title="Delete this draft?" footer={<><Button onClick={() => setDeleting(false)}>Keep it</Button><Button variant="primary" onClick={() => del.mutate()} disabled={del.isPending}>Delete draft</Button></>}>
         <p className="text-ink-2">Drafts have no number and no financial effect, so they can be deleted. Issued invoices never can.</p>

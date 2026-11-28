@@ -56,10 +56,10 @@ const ok = (m) => console.log('✓ ' + m);
   let asked = 0; p.on('dialog', async (dlg) => { asked += 1; await dlg.dismiss(); });
   await p.locator('nav[aria-label="Workspace"]').getByRole('link', { name: 'Projects' }).click(); await p.waitForTimeout(600);
   if (asked !== 1 || !/proposals\//.test(p.url()) || (await p.getByLabel('Summary (optional)').inputValue()) !== 'Something I typed') throw new Error('leaving with unsaved edits should ask and stay');
-  await p.getByRole('button', { name: 'Save draft' }).click(); await p.getByText('Draft saved').waitFor();
+  await p.getByText('Draft saved').waitFor({ timeout: 8000 }); // saved by itself a moment after typing stops
   await p.locator('nav[aria-label="Workspace"]').getByRole('link', { name: 'Projects' }).click(); await p.waitForURL('**/projects');
   if (asked !== 1) throw new Error('after saving there is nothing to warn about');
-  ok('a new proposal is valid for 30 days; leaving with unsaved edits asks first, and saved drafts leave freely');
+  ok('a new proposal is valid for 30 days; leaving mid-edit asks first; the draft then saves itself and leaves freely');
 
   await p.goto(WEB + '/dashboard'); await p.getByText('4 of 4 done').waitFor({ state: 'detached', timeout: 2000 }).catch(() => {});
   if (await p.getByRole('heading', { name: 'Get started' }).count()) throw new Error('the checklist should be gone once everything is done');
