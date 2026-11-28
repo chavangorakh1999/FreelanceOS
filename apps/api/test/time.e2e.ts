@@ -66,6 +66,10 @@ describe('time tracking and billing hours', () => {
     expect(inv.lines.map((l: { description: string; quantity: string }) => [l.description.split(',')[0], Number(l.quantity)])).toEqual([['Design (T-1)', 2.25], ['Build (T-2)', 2]]);
     expect(inv.totals.total.amountMinor).toBe(String(Math.round(4.25 * 45 * 100 * 1.18))); // default 18% tax applies
     expect((await get(`/projects/${p.id}/time`).expect(200)).body).toMatchObject({ totals: { unbilledMinutes: 0 }, rate: { amount: '45.00', currency: 'USD' } });
+    // Regression: the remembered rate must not break the project endpoints (BigInt columns cannot be sent as JSON).
+    expect((await get('/projects').expect(200)).body.items.find((x: { id: string }) => x.id === p.id).hourlyRate).toEqual({ amount: '45.00', currency: 'USD' });
+    expect((await get(`/projects/${p.id}`).expect(200)).body.hourlyRate).toEqual({ amount: '45.00', currency: 'USD' });
+    expect((await h.http().patch(`/projects/${p.id}`).set(T()).send({ description: 'Still fine' }).expect(200)).body).not.toHaveProperty('hourlyRateMinor');
 
     expect((await h.http().patch(`/time/${b1.id}`).set(T()).send({ minutes: 60 }).expect(409)).body.error.code).toBe('TIME_BILLED');
     await h.http().delete(`/time/${b1.id}`).set(T()).expect(409);

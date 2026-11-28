@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { progressOf } from '@freelanceos/shared';
+import { money, progressOf, toDecimalString } from '@freelanceos/shared';
 import { Prisma, ProjectStatus } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { AuditService } from '../audit/audit.service';
@@ -21,6 +21,11 @@ const TRANSITIONS: Record<ProjectStatus, ProjectStatus[]> = {
   COMPLETED: [],
   CANCELLED: [],
 };
+/** A project as JSON: the remembered hourly rate becomes { amount, currency } (raw BigInt columns cannot be serialised). */
+function present<T extends { hourlyRateMinor: bigint | null; hourlyRateCurrency: string | null }>(p: T) {
+  const { hourlyRateMinor, hourlyRateCurrency, ...rest } = p;
+  return { ...rest, hourlyRate: hourlyRateMinor !== null && hourlyRateCurrency ? { amount: toDecimalString(money(hourlyRateMinor, hourlyRateCurrency)), currency: hourlyRateCurrency } : null };
+}
 const OPEN_CR = ['SUBMITTED', 'NEEDS_CLARIFICATION', 'ASSESSED'] as const;
 
 @Injectable()
@@ -41,7 +46,7 @@ export class ProjectsService {
         include: { client: { select: { id: true, name: true } }, tasks: { select: { status: true } } },
       }),
     ]);
-    return { items: rows.map(({ tasks, ...p }) => ({ ...p, progress: progressOf(tasks) })), page: q.page, pageSize: q.pageSize, total };
+    return { items: rows.map(({ tasks, ...p }) => ({ ...present(p), progress: progressOf(tasks) })), page: q.page, pageSize: q.pageSize, total };
   }
 
   async get(a: AuthContext, id: string) {
@@ -63,7 +68,7 @@ export class ProjectsService {
     const baseline = versions.find((v) => v.status === 'APPROVED') ?? null;
     const { tasks, scope, _count, ...rest } = p;
     return {
-      ...rest,
+      ...present(rest),
       progress: progressOf(tasks),
       milestoneCount: _count.milestones,
       openChangeRequests,
@@ -116,7 +121,7 @@ export class ProjectsService {
       if (proposal) await tx.proposal.updateMany({ where: { id: proposal.id, projectId: null }, data: { projectId: project.id } });
       if (dto.agreementId) await tx.agreement.updateMany({ where: { id: dto.agreementId, projectId: null }, data: { projectId: project.id } });
       await this.audit.record(tx, { workspaceId: a.workspaceId, actorId: a.userId, action: 'project.created', targetType: 'project', targetId: project.id, ip: a.ip, metadata: { number, engagementId: engagement?.id ?? null, proposalId: proposal?.id ?? null, agreementId: dto.agreementId ?? null } });
-      return project;
+      return present(project);
     });
   }
 
@@ -138,7 +143,7 @@ export class ProjectsService {
       }
       const updated = await tx.project.update({ where: { id }, data: dto });
       await this.audit.record(tx, { workspaceId: a.workspaceId, actorId: a.userId, action: dto.status && dto.status !== p.status ? 'project.status_changed' : 'project.updated', targetType: 'project', targetId: id, ip: a.ip, metadata: { fields: Object.keys(dto), from: p.status, to: dto.status ?? p.status } });
-      return updated;
+      return present(updated);
     });
   }
 }
