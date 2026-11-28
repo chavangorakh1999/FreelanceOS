@@ -59,4 +59,7 @@ E2E_OUT="$OUT" node "$HERE/time-payments.cjs"
 fresh_db; start_api
 E2E_OUT="$OUT" node "$HERE/cashfree.cjs"
 
+fresh_db; start_api
+E2E_OUT="$OUT" node "$HERE/expenses.cjs"
+
 echo "E2E PASSED (screenshots and logs in $OUT)"

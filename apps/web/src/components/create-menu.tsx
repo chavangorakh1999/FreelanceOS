@@ -1,7 +1,8 @@
 'use client';
 
-import { Banknote, ChevronDown, Clock, FolderPlus, Funnel, Plus, Receipt, UserPlus, type LucideIcon } from 'lucide-react';
+import { Banknote, ChevronDown, Clock, FolderPlus, Funnel, Plus, Receipt, UserPlus, Wallet, type LucideIcon } from 'lucide-react';
 import { LogTimeDialog } from './log-time-dialog';
+import { ExpenseDialog } from './expenses/expense-dialog';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -16,12 +17,14 @@ const ITEMS: { label: string; hint: string; href?: string; icon: LucideIcon }[] 
   { label: 'Log time', hint: 'Hours on a project, or start the timer', icon: Clock },
   { label: 'Invoice', hint: 'Bill a client', href: '/finance?tab=invoices&new=1', icon: Receipt },
   { label: 'Record payment', hint: 'Money that arrived', href: '/finance?pay=1', icon: Banknote },
+  { label: 'Expense', hint: 'Money spent, on a project or the business', icon: Wallet },
   { label: 'Client', hint: 'A company or person you work with', href: '/clients?new=1', icon: UserPlus },
 ];
 
 export function CreateMenu() {
   const [open, setOpen] = useState(false);
   const [logging, setLogging] = useState(false);
+  const [spending, setSpending] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const path = usePathname();
   useEffect(() => setOpen(false), [path]);
@@ -49,7 +52,7 @@ export function CreateMenu() {
                   <span className="min-w-0"><span className="block text-sm font-medium">{label}</span><span className="block text-[13px] text-muted">{hint}</span></span>
                 </Link>
               ) : (
-                <button type="button" role="menuitem" onClick={() => { setOpen(false); setLogging(true); }} className="flex w-full items-start gap-3 rounded-control px-3 py-2.5 text-left hover:bg-paper-2 focus-visible:bg-paper-2">
+                <button type="button" role="menuitem" onClick={() => { setOpen(false); if (label === 'Expense') setSpending(true); else setLogging(true); }} className="flex w-full items-start gap-3 rounded-control px-3 py-2.5 text-left hover:bg-paper-2 focus-visible:bg-paper-2">
                   <Icon size={18} strokeWidth={1.75} aria-hidden="true" className="mt-0.5 shrink-0 text-ink-2" />
                   <span className="min-w-0"><span className="block text-sm font-medium">{label}</span><span className="block text-[13px] text-muted">{hint}</span></span>
                 </button>
@@ -59,6 +62,7 @@ export function CreateMenu() {
         </ul>
       )}
       <LogTimeDialog open={logging} onClose={() => setLogging(false)} />
+      {spending && <ExpenseDialog open onClose={() => setSpending(false)} />}
     </div>
   );
 }

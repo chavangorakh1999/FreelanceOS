@@ -111,6 +111,7 @@ export default function DashboardPage() {
               { label: 'Outstanding', note: fin.openInvoices ? `${fin.openInvoices} open` : 'Nothing owed', value: fmtMoney(fin.outstanding), href: '/finance?tab=invoices&view=open' },
               { label: 'Invoiced', note: PERIODS[period], value: fmtMoney(fin.invoiced), href: '/finance?tab=invoices' },
               { label: 'Cash received', note: PERIODS[period], value: fmtMoney(fin.cashReceived), href: '/finance?tab=payments' },
+              { label: 'Expenses', note: PERIODS[period], value: fmtMoney(fin.expenses), href: '/finance?tab=expenses' },
             ]} />
             <Ledger title="Work" rows={[
               { label: 'Active clients', value: String(data.activeClients), href: '/clients' },

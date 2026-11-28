@@ -173,6 +173,7 @@ export class InvoicesService {
       if (inv.status !== 'DRAFT') throw new DomainError('INVOICE_ISSUED', 'Only a draft can be deleted. Void an issued invoice, or issue a credit note.', 409);
       await tx.invoiceLine.deleteMany({ where: { invoiceId: id } });
       await tx.timeEntry.updateMany({ where: { invoiceId: id }, data: { invoiceId: null } }); // hours on it can be billed again
+      await tx.expense.updateMany({ where: { invoiceId: id }, data: { invoiceId: null } }); // and so can its expenses
       await tx.invoice.delete({ where: { id } });
       await this.audit.record(tx, { workspaceId: a.workspaceId, actorId: a.userId, action: 'invoice.draft_deleted', targetType: 'invoice', targetId: id, ip: a.ip });
     });
@@ -244,6 +245,7 @@ export class InvoicesService {
       }
       await tx.invoice.update({ where: { id }, data: { status: 'VOID', voidedAt: new Date(), voidReason: dto.reason } });
       await tx.timeEntry.updateMany({ where: { invoiceId: id }, data: { invoiceId: null } }); // a voided invoice frees its hours
+      await tx.expense.updateMany({ where: { invoiceId: id }, data: { invoiceId: null } }); // and its expenses
       await this.audit.record(tx, { workspaceId: a.workspaceId, actorId: a.userId, action: 'invoice.voided', targetType: 'invoice', targetId: id, ip: a.ip, metadata: { number: inv.number, reason: dto.reason } });
     });
   }

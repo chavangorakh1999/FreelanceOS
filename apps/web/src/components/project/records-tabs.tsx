@@ -1,5 +1,7 @@
 'use client';
 
+import { ExpenseList } from '@/components/expenses/expense-list';
+import { ProfitCard } from '@/components/expenses/profit-card';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Calculator, Plus } from 'lucide-react';
 import Link from 'next/link';
@@ -114,6 +116,8 @@ export function InvoicesTab({ project, closed }: { project: ProjectDetail; close
   const list = useQuery({ queryKey: ['invoices', { projectId: project.id }], queryFn: () => api<Paged<InvoiceSummary>>('/invoices', { query: { projectId: project.id, pageSize: 100 } }) });
   const action = !closed && <Button variant="primary" onClick={() => setCreating(true)}><Plus size={16} aria-hidden="true" />New invoice</Button>;
   return (
+    <div className="flex flex-col gap-6">
+    <ProfitCard projectId={project.id} />
     <Card className="py-6" aria-labelledby="pi-h">
       <div className="flex flex-wrap items-center justify-between gap-3 px-6 pb-4"><h2 id="pi-h" className="text-lg font-semibold">Invoices</h2>{list.data?.items.length ? action : null}</div>
       <ErrorNote error={list.error} />
@@ -134,6 +138,8 @@ export function InvoicesTab({ project, closed }: { project: ProjectDetail; close
         </Table>)}
       <NewInvoiceDialog open={creating} onClose={() => { setCreating(false); void qc.invalidateQueries({ queryKey: ['invoices'] }); }} defaultClientId={project.client.id} defaultProjectId={project.id} />
     </Card>
+    <ExpenseList projectId={project.id} closed={project.status === 'CANCELLED'} />
+    </div>
   );
 }
 

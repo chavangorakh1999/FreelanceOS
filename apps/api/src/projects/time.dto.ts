@@ -30,6 +30,8 @@ export class BillTimeDto {
   @IsOptional() @IsIn(['task', 'entry', 'single']) groupBy?: 'task' | 'entry' | 'single';
   /** Defaults to every unbilled billable entry. */
   @IsOptional() @IsArray() @ArrayMaxSize(1000) @IsUUID(undefined, { each: true }) entryIds?: string[];
+  /** Also put the project's unbilled billable expenses in this currency on the invoice, at cost. */
+  @IsOptional() @IsBoolean() includeExpenses?: boolean;
 }
 export class ListTimeQuery {
   @IsOptional() @IsIn(['unbilled', 'billed', 'all']) show?: 'unbilled' | 'billed' | 'all';

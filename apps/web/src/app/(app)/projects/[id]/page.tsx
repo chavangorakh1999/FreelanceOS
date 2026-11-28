@@ -25,7 +25,7 @@ const TABS = [['overview', 'Overview'], ['proposals', 'Proposals'], ['agreements
 type Tab = (typeof TABS)[number][0];
 /** Six sections, not nine: the paperwork that defines the deal shares one, as steps in order. */
 const DEAL: Tab[] = ['proposals', 'agreements', 'scope', 'changes'];
-const SECTIONS = [['overview', 'Overview'], ['deal', 'Deal'], ['work', 'Work'], ['time', 'Time'], ['invoices', 'Invoices'], ['documents', 'Documents']] as const;
+const SECTIONS = [['overview', 'Overview'], ['deal', 'Deal'], ['work', 'Work'], ['time', 'Time'], ['invoices', 'Money'], ['documents', 'Documents']] as const;
 const sectionOf = (t: Tab) => (DEAL.includes(t) ? 'deal' : t);
 const NEXT: Record<ProjectStatus, ProjectStatus[]> = { PLANNING: ['ACTIVE', 'CANCELLED'], ACTIVE: ['ON_HOLD', 'COMPLETED', 'CANCELLED'], ON_HOLD: ['ACTIVE', 'CANCELLED'], COMPLETED: [], CANCELLED: [] };
 const label = (s: string) => s.charAt(0) + s.slice(1).toLowerCase().replace(/_/g, ' ');

@@ -43,6 +43,8 @@ model User {
 
   timeEntries TimeEntry[]
 
+  expenses Expense[]
+
   @@map("users")
 }
 
@@ -88,6 +90,7 @@ model Workspace {
   projects        Project[]
   invoices        Invoice[]
   payments        Payment[]
+  expenses        Expense[]
 
   @@map("workspaces")
 }
@@ -901,6 +904,7 @@ model Project {
   invoices            Invoice[]
   portalProjectGrants PortalProjectGrant[]
   timeEntries         TimeEntry[]
+  expenses            Expense[]
   comments            Comment[]
 
   @@unique([workspaceId, number])
@@ -1317,6 +1321,8 @@ model Invoice {
 
   timeEntries TimeEntry[]
 
+  expenses Expense[]
+
   gatewayOrders GatewayOrder[]
 
   @@unique([workspaceId, number])
@@ -1700,6 +1706,7 @@ model Document {
   versions   DocumentVersion[]
   links      DocumentLink[]
   accessLogs DocumentAccessLog[]
+  receiptFor Expense[]           @relation("ExpenseReceipt")
 
   @@index([workspaceId, clientId])
   @@index([workspaceId, archivedAt, updatedAt])
@@ -1870,4 +1877,46 @@ model GatewayOrder {
 
   @@index([workspaceId, invoiceId])
   @@map("gateway_orders")
+}
+
+enum ExpenseCategory {
+  SOFTWARE
+  HOSTING
+  CONTRACTOR
+  HARDWARE
+  TRAVEL
+  MARKETING
+  FEES
+  OFFICE
+  OTHER
+}
+
+/// Money spent: on a project (its cost, and billable ones can go on the client's invoice) or on the business (no project).
+model Expense {
+  id                String          @id @default(uuid()) @db.Uuid
+  workspaceId       String          @db.Uuid
+  projectId         String?         @db.Uuid
+  date              DateTime        @db.Date
+  amountMinor       BigInt
+  currency          String          @db.Char(3)
+  category          ExpenseCategory @default(OTHER)
+  description       String
+  vendor            String?
+  billable          Boolean         @default(false)
+  receiptDocumentId String?         @db.Uuid
+  invoiceId         String?         @db.Uuid
+  createdById       String          @db.Uuid
+  createdAt         DateTime        @default(now()) @db.Timestamptz
+  updatedAt         DateTime        @updatedAt @db.Timestamptz
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  project   Project?  @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  receipt   Document? @relation("ExpenseReceipt", fields: [receiptDocumentId], references: [id], onDelete: SetNull)
+  invoice   Invoice?  @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  createdBy User      @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([workspaceId, date])
+  @@index([workspaceId, projectId, date])
+  @@index([invoiceId])
+  @@map("expenses")
 }

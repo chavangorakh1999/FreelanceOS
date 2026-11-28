@@ -277,7 +277,7 @@ export interface PaymentDetail extends PaymentSummary {
   allocations: { id: string; createdAt: string; invoice: { id: string; number: string | null }; cash: MoneyJson; withholding: MoneyJson }[];
 }
 export interface CurrencyOverview {
-  currency: string; invoiced: MoneyJson; cashReceived: MoneyJson; withheld: MoneyJson; credited: MoneyJson; outstanding: MoneyJson; overdue: MoneyJson; unallocatedCash: MoneyJson;
+  currency: string; invoiced: MoneyJson; cashReceived: MoneyJson; withheld: MoneyJson; credited: MoneyJson; outstanding: MoneyJson; overdue: MoneyJson; unallocatedCash: MoneyJson; expenses: MoneyJson;
   openInvoices: number; overdueInvoices: number; ageing: { bucket: 'NOT_DUE' | 'DAYS_1_30' | 'DAYS_31_60' | 'DAYS_61_90' | 'DAYS_90_PLUS'; amount: MoneyJson }[];
 }
 export interface FinanceOverview { period: { from: string; to: string }; asOf: string; currencies: CurrencyOverview[] }
@@ -308,3 +308,17 @@ export interface DocumentDetail extends Omit<DocumentSummary, 'current'> {
 }
 export type CalendarType = 'milestone' | 'task' | 'proposal' | 'invoice' | 'agreement';
 export interface CalendarEvent { id: string; type: CalendarType; date: string; title: string; subtitle: string; href: string; state: 'open' | 'overdue' | 'done' }
+
+// ───────── Expenses and profit ─────────
+
+export type ExpenseCategory = 'SOFTWARE' | 'HOSTING' | 'CONTRACTOR' | 'HARDWARE' | 'TRAVEL' | 'MARKETING' | 'FEES' | 'OFFICE' | 'OTHER';
+export interface Expense {
+  id: string; date: string; amount: MoneyJson; category: ExpenseCategory; description: string; vendor: string | null; billable: boolean; createdAt: string;
+  project: { id: string; name: string; client: { id: string; name: string } } | null;
+  receipt: { id: string; title: string } | null; invoice: { id: string; number: string | null; status: string } | null;
+}
+export interface ExpensePage extends Paged<Expense> { totals: MoneyJson[] }
+export interface ProjectProfit {
+  minutes: number;
+  currencies: { currency: string; invoiced: MoneyJson; received: MoneyJson; expenses: MoneyJson; profit: MoneyJson; unbilledExpenses: MoneyJson; perHour: MoneyJson | null }[];
+}
