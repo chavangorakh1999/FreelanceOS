@@ -33,9 +33,9 @@ const ids = require(process.argv[2] + '/ids.json');
   ok('Clients open from a tab under Leads, and the sidebar shows Leads');
   // Create menu
   await p.goto(WEB + '/dashboard'); await p.getByRole('button', { name: 'Create', exact: true }).click();
-  const items = await p.getByRole('menuitem').allInnerTexts(); if (items.map((t) => t.split('\n')[0].trim()).join(',') !== 'Lead,Project,Client') throw new Error('Create menu: ' + items.join(' | '));
+  const items = await p.getByRole('menuitem').allInnerTexts(); if (items.map((t) => t.split('\n')[0].trim()).join(',') !== 'Lead,Project,Log time,Invoice,Record payment,Client') throw new Error('Create menu: ' + items.join(' | '));
   await p.getByRole('menuitem', { name: /Project/ }).click();
-  await p.waitForURL(/projects\?new=1/); await p.locator('dialog[open]').waitFor(); ok('Create menu offers Lead, Project and Client; Project opens the new-project dialog');
+  await p.waitForURL(/projects\?new=1/); await p.locator('dialog[open]').waitFor(); ok('Create menu offers Lead, Project, Log time, Invoice, Record payment and Client; Project opens the new-project dialog');
   // client hub tabs
   await p.goto(`${WEB}/clients/${ids.client}?tab=deals`); await p.getByRole('heading', { name: 'Proposals' }).waitFor(); await p.getByText('PROP/').first().waitFor();
   await p.getByRole('tab', { name: 'Projects' }).click(); await p.getByText('Billing portal rebuild').first().waitFor();

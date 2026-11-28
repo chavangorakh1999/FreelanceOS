@@ -45,7 +45,7 @@ const ok = (m) => console.log('✓ ' + m);
   await p.getByRole('button', { name: /^Bill 2\.75 h/ }).click();
   const d = p.locator('dialog[open]'); await d.getByLabel('Hourly rate').fill('3500');
   await d.getByText('= 9,625 INR', { exact: false }).waitFor();
-  await d.getByRole('button', { name: 'Create draft invoice' }).click(); await p.waitForURL(/invoices\/[0-9a-f-]{36}$/);
+  await d.getByRole('button', { name: 'Create draft', exact: true }).click(); await p.waitForURL(/invoices\/[0-9a-f-]{36}$/);
   const invoiceId = p.url().split('/').pop();
   ok('2.75 unbilled hours become a draft invoice at ₹3,500/h in one dialog');
   const issued = await call('POST', `/invoices/${invoiceId}/issue`, {});

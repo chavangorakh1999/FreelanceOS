@@ -37,6 +37,21 @@ describe('everything after the lead lives in a project', () => {
     expect((await get(`/proposals/${prop.id}`).expect(200)).body.project).toMatchObject({ id: project.id });
   });
 
+  it('a quick proposal from a lead is ready to send: its requirements become the scope, no template guidance to replace', async () => {
+    const { lead, project } = await leadToProject();
+    await post(`/engagements/${lead.id}/requirements`, { title: 'Online ordering with UPI', kind: 'REQUIREMENT' }).expect(201);
+    await post(`/engagements/${lead.id}/requirements`, { title: 'Admin for the menu', kind: 'REQUIREMENT' }).expect(201);
+    await post(`/engagements/${lead.id}/requirements`, { title: 'Owner prefers WhatsApp', kind: 'DISCOVERY_NOTE' }).expect(201);
+    const prop = (await post('/proposals', { projectId: project.id, title: 'Store rebuild', quick: true }).expect(201)).body;
+    const v = (await get(`/proposals/${prop.id}/versions/1`).expect(200)).body;
+    expect(v.sections.map((x: { kind: string }) => x.kind)).toEqual(['INTRODUCTION', 'SCOPE', 'TERMS']);
+    expect(v.sections[1].body).toBe('- Online ordering with UPI\n- Admin for the menu');
+    expect(v.sections.map((x: { body: string }) => x.body).join(" ")).not.toMatch(/\[[^\]]+\]/);
+    const refused = (await post(`/proposals/${prop.id}/versions/1/share`).expect(422)).body.error.details as string[];
+    expect(refused).toEqual(expect.arrayContaining(['Add at least one pricing line']));
+    expect(refused.join(' ')).not.toMatch(/bracketed|valid-until/);
+  });
+
   it('accepting the proposal makes it the project source and fills the empty first scope draft', async () => {
     const { project } = await leadToProject();
     const prop = (await post('/proposals', { projectId: project.id, title: 'Store rebuild' }).expect(201)).body;

@@ -31,6 +31,7 @@ describe('time tracking and billing hours', () => {
     await post(`/projects/${p.id}/time`, { date: day(), minutes: 0 }).expect(400);
     await post(`/projects/${p.id}/time`, { date: day(), minutes: 1441 }).expect(400);
     const list = (await get(`/projects/${p.id}/time`).expect(200)).body;
+    expect(list.currency).toBeNull(); // no lead and never billed: the dialog falls back to the workspace currency
     expect(list.totals).toEqual({ minutes: 120, billableMinutes: 90, unbilledMinutes: 90, unbilledEntries: 1 });
     expect(list.entries[1]).toMatchObject({ minutes: 90, task: { title: 'Design', key: 'T-1' }, user: { name: 'Gorakh C' } });
 
@@ -65,7 +66,7 @@ describe('time tracking and billing hours', () => {
     expect(inv).toMatchObject({ stored: 'DRAFT', currency: 'USD', project: { id: p.id } });
     expect(inv.lines.map((l: { description: string; quantity: string }) => [l.description.split(',')[0], Number(l.quantity)])).toEqual([['Design (T-1)', 2.25], ['Build (T-2)', 2]]);
     expect(inv.totals.total.amountMinor).toBe(String(Math.round(4.25 * 45 * 100 * 1.18))); // default 18% tax applies
-    expect((await get(`/projects/${p.id}/time`).expect(200)).body).toMatchObject({ totals: { unbilledMinutes: 0 }, rate: { amount: '45.00', currency: 'USD' } });
+    expect((await get(`/projects/${p.id}/time`).expect(200)).body).toMatchObject({ totals: { unbilledMinutes: 0 }, rate: { amount: '45.00', currency: 'USD' }, currency: 'USD' });
     // Regression: the remembered rate must not break the project endpoints (BigInt columns cannot be sent as JSON).
     expect((await get('/projects').expect(200)).body.items.find((x: { id: string }) => x.id === p.id).hourlyRate).toEqual({ amount: '45.00', currency: 'USD' });
     expect((await get(`/projects/${p.id}`).expect(200)).body.hourlyRate).toEqual({ amount: '45.00', currency: 'USD' });
@@ -83,6 +84,14 @@ describe('time tracking and billing hours', () => {
     await post(`/invoices/${again.invoiceId}/issue`, {}).expect(200);
     await post(`/invoices/${again.invoiceId}/void`, { reason: 'Wrong rate' }).expect(204);
     expect((await get(`/projects/${p.id}/time`).expect(200)).body.totals.unbilledMinutes).toBe(255);
+  });
+
+  it('suggests billing in the currency the lead was quoted in', async () => {
+    const c = (await post('/clients', { type: 'COMPANY', name: 'Acme' }).expect(201)).body;
+    const stages = (await get('/pipeline/stages').expect(200)).body as { id: string }[];
+    const lead = (await post('/engagements', { clientId: c.id, title: 'Site', stageId: stages[0]!.id, currency: 'INR' }).expect(201)).body;
+    const p = (await post('/projects', { engagementId: lead.id }).expect(201)).body;
+    expect((await get(`/projects/${p.id}/time`).expect(200)).body.currency).toBe('INR');
   });
 
   it('keeps time inside its workspace', async () => {

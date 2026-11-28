@@ -8,7 +8,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { MoveStageDialog, useStages } from '@/components/engagement-dialogs';
-import { Badge, Button, Card, ErrorNote, Field, Input, PageHeader, Select, Spinner, btnPrimary } from '@/components/ui';
+import { Badge, Button, Card, ErrorNote, Field, Input, PageHeader, Select, Spinner, btnSecondary } from '@/components/ui';
 import { api, Engagement, unlessNotFound } from '@/lib/api';
 import { fmtDate, fmtDateTime, fmtMoney } from '@/lib/format';
 
@@ -26,6 +26,13 @@ export default function EngagementDetailPage() {
   });
 
   const router = useRouter();
+  const write = useMutation({
+    mutationFn: async () => {
+      const projectId = q.data?.projects?.[0]?.id ?? (await api<{ id: string }>('/projects', { body: { engagementId: id } })).id;
+      return api<{ id: string }>('/proposals', { body: { projectId, title: q.data!.title, quick: true } });
+    },
+    onSuccess: (p) => { void qc.invalidateQueries({ queryKey: ['engagement', id] }); router.push(`/proposals/${p.id}`); },
+  });
   const start = useMutation({
     mutationFn: () => api<{ id: string }>('/projects', { body: { engagementId: id } }),
     onSuccess: (p) => { void qc.invalidateQueries({ queryKey: ['engagement', id] }); router.push(`/projects/${p.id}?tab=proposals`); },
@@ -47,15 +54,17 @@ export default function EngagementDetailPage() {
             {stages.data?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </Select>
           {/* A lead becomes a project; its proposal, agreement and everything after are made inside that project. */}
-          {e.projects?.[0] ? <Link href={`/projects/${e.projects[0].id}`} className={btnPrimary}>Open project</Link>
-            : <Button variant="primary" disabled={start.isPending} onClick={() => start.mutate()}>{start.isPending ? 'Starting…' : 'Start project'}</Button>}
+          {e.projects?.[0] ? <Link href={`/projects/${e.projects[0].id}`} className={btnSecondary}>Open project</Link>
+            : <Button disabled={start.isPending || write.isPending} onClick={() => start.mutate()}>{start.isPending ? 'Starting…' : 'Start project only'}</Button>}
+          {/* The usual next step in one click: the project is started if needed and a ready-to-send draft opens. */}
+          <Button variant="primary" disabled={write.isPending || start.isPending} onClick={() => write.mutate()}>{write.isPending ? 'Preparing…' : 'Write proposal'}</Button>
         </>} />
       <div className="-mt-3 flex flex-wrap items-center gap-2">
         <Badge tone={e.stage.kind === 'WON' ? 'success' : e.stage.kind === 'LOST' ? 'danger' : 'info'}>{e.stage.name}</Badge>
         <Link href={`/clients/${e.client.id}`} className="font-medium text-accent hover:underline">{e.client.name}</Link>
         <span className="text-muted"> Estimated {fmtMoney(e.estimatedValue)}</span>
       </div>
-      <ErrorNote error={start.error} />
+      <ErrorNote error={start.error ?? write.error} />
       {e.lostReason && <p className="rounded-control bg-danger-soft px-3 py-2 text-danger">Lost: {e.lostReason}</p>}
 
       <div className="flex flex-wrap items-start gap-6">

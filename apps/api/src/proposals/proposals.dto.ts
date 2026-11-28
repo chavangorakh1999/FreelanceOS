@@ -1,7 +1,7 @@
 import { DecisionChannel, DecisionKind, PaymentTermKind, PricingModel, ProposalStatus, SectionKind } from '@prisma/client';
 import { Transform, Type } from 'class-transformer';
 import {
-  ArrayMaxSize, IsArray, IsDate, IsEnum, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested,
+  ArrayMaxSize, IsArray, IsDate, IsEnum, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested, IsBoolean,
 } from 'class-validator';
 import { PageQuery } from '../common/pagination';
 
@@ -15,6 +15,8 @@ export class CreateProposalDto {
   @IsOptional() @IsUUID() projectId?: string;
   @IsOptional() @IsUUID() engagementId?: string;
   @IsOptional() @IsUUID() templateId?: string;
+  /** A ready-to-send draft from the lead: its requirements become the scope; no template guidance to replace. */
+  @IsOptional() @IsBoolean() quick?: boolean;
   @Transform(trim) @IsString() @MinLength(1) @MaxLength(200) title: string;
   @IsOptional() @IsIn(CURRENCIES) currency?: string;
 }

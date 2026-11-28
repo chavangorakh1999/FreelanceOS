@@ -201,9 +201,19 @@ function DraftEditor({ proposalId, clientId, version: v, onChanged }: { proposal
     mutationFn: () => api(`/proposals/${proposalId}/versions/${v.versionNumber}`, { method: 'PUT', body: payload }),
     onSuccess: () => { setSaved(JSON.stringify(payload)); void qc.invalidateQueries({ queryKey: ['proposal', proposalId] }); },
   });
+  // Nobody at the client can see proposals yet? Sharing invites the primary contact in the same step.
+  const portal = useQuery({ queryKey: ['client-portal', clientId], queryFn: () => api<{ contacts: { contactId: string; name: string; email: string | null; isPrimary: boolean; membership: { status: string } | null; invitation: { status: string } | null }[] }>(`/clients/${clientId}/portal`) });
+  const reachable = portal.data?.contacts.some((c) => c.membership?.status === 'ACTIVE' || c.invitation?.status === 'PENDING');
+  const toInvite = !reachable ? (portal.data?.contacts.find((c) => c.isPrimary && c.email) ?? portal.data?.contacts.find((c) => c.email)) : undefined;
   const share = useMutation({
-    mutationFn: async () => { await api(`/proposals/${proposalId}/versions/${v.versionNumber}`, { method: 'PUT', body: payload }); return api(`/proposals/${proposalId}/versions/${v.versionNumber}/share`, { method: 'POST' }); },
+    mutationFn: async () => {
+      await api(`/proposals/${proposalId}/versions/${v.versionNumber}`, { method: 'PUT', body: payload });
+      if (toInvite) await api(`/clients/${clientId}/portal/invitations`, { body: { contactId: toInvite.contactId, role: 'APPROVER' } });
+      return api(`/proposals/${proposalId}/versions/${v.versionNumber}/share`, { method: 'POST' });
+    },
     onSuccess: () => { setSharing(false); onChanged(); },
+    // An invitation sent before a refused share is not sent again on the retry.
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['client-portal', clientId] }); },
   });
 
   const move = (i: number, d: -1 | 1) => setSections((s) => { const j = i + d; if (j < 0 || j >= s.length) return s; const c = [...s]; [c[i], c[j]] = [c[j]!, c[i]!]; return c; });
@@ -303,7 +313,7 @@ function DraftEditor({ proposalId, clientId, version: v, onChanged }: { proposal
       </div>
 
       <Dialog open={sharing} onClose={() => setSharing(false)} title={`Share version ${v.versionNumber}`}
-        footer={<><Button onClick={() => setSharing(false)}>Cancel</Button><Button variant="primary" onClick={() => share.mutate()} disabled={share.isPending}>{share.isPending ? 'Sharing…' : 'Share and lock'}</Button></>}>
+        footer={<><Button onClick={() => setSharing(false)}>Cancel</Button><Button variant="primary" onClick={() => share.mutate()} disabled={share.isPending}>{share.isPending ? 'Sharing…' : toInvite ? `Invite ${toInvite.name.split(' ')[0]} and share` : 'Share and lock'}</Button></>}>
         <p className="text-ink-2">Sharing saves this draft and <strong>locks it permanently</strong>. Anything you change afterwards becomes a new version, so the client’s decision always refers to exactly what they saw.</p>
         <div className="mt-4"><WhoSees clientId={clientId} what="this proposal" /></div>
         {problems(share.error) && <ul role="alert" className="mt-4 list-disc rounded-control bg-danger-soft py-2 pl-8 pr-3 text-sm text-danger">{problems(share.error)!.map((x) => <li key={x}>{x}</li>)}</ul>}

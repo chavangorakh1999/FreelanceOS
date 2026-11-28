@@ -142,7 +142,7 @@ export default function InvoicePage() {
         </>
       )}
 
-      <IssueDialog open={dialog === 'issue'} id={id} terms={inv.paymentTermsDays} onClose={() => setDialog(null)} onDone={refresh} />
+      <IssueDialog open={dialog === 'issue'} id={id} terms={inv.paymentTermsDays} clientId={inv.client.id} projectId={inv.project?.id} onClose={() => setDialog(null)} onDone={refresh} />
       <CreditDialog open={dialog === 'credit'} id={id} inv={inv} onClose={() => setDialog(null)} onDone={refresh} />
       <Dialog open={dialog === 'share'} onClose={() => setDialog(null)} title={`Share ${inv.number} with ${inv.client.name}`}
         footer={<><Button onClick={() => setDialog(null)}>Cancel</Button><Button variant="primary" onClick={() => share.mutate()} disabled={share.isPending}>{share.isPending ? 'Sharing…' : 'Share'}</Button></>}>
@@ -231,13 +231,21 @@ function DraftEditor({ invoice: inv, onSaved, onIssue, onDeleted }: { invoice: I
 
 // ───────────────────────── dialogs ─────────────────────────
 
-function IssueDialog({ open, id, terms, onClose, onDone }: { open: boolean; id: string; terms: number; onClose: () => void; onDone: () => void }) {
+/** Issuing and sending are one act for most invoices: "Issue and send" does both; "Issue only" keeps it private for now. */
+function IssueDialog({ open, id, terms, clientId, projectId, onClose, onDone }: { open: boolean; id: string; terms: number; clientId: string; projectId?: string; onClose: () => void; onDone: () => void }) {
   const [issueDate, setIssueDate] = useState('');
-  const m = useMutation({ mutationFn: () => api(`/invoices/${id}/issue`, { body: { issueDate: issueDate || undefined } }), onSuccess: onDone });
+  const m = useMutation({
+    mutationFn: async (send: boolean) => {
+      await api(`/invoices/${id}/issue`, { body: { issueDate: issueDate || undefined } });
+      if (send) await api(`/invoices/${id}/share`, { method: 'POST' });
+    },
+    onSuccess: onDone,
+  });
   return (
-    <Dialog open={open} onClose={onClose} title="Issue invoice" footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" onClick={() => m.mutate()} disabled={m.isPending}>{m.isPending ? 'Issuing…' : 'Issue and lock'}</Button></>}>
+    <Dialog open={open} onClose={onClose} title="Issue invoice" footer={<><Button onClick={onClose}>Cancel</Button><Button onClick={() => m.mutate(false)} disabled={m.isPending}>Issue only</Button><Button variant="primary" onClick={() => m.mutate(true)} disabled={m.isPending}>{m.isPending ? 'Issuing…' : 'Issue and send to client'}</Button></>}>
       <p className="mb-4 text-ink-2">Issuing <strong>assigns the next invoice number</strong> and <strong>locks the invoice</strong>. Later corrections need a credit note. Due date is {terms} days after the issue date.</p>
       <Field label="Issue date (optional)" hint="Defaults to today. Invoices are numbered in date order, so it can’t be earlier than your latest issued invoice.">{(i, d) => <Input id={i} aria-describedby={d} type="date" max={new Date().toLocaleDateString('en-CA')} value={issueDate} onChange={(e) => setIssueDate(e.target.value)} />}</Field>
+      <div className="mt-4"><WhoSees clientId={clientId} projectIds={projectId ? [projectId] : []} what="the invoice once sent" /></div>
       {problems(m.error) && <ul role="alert" className="mt-4 list-disc rounded-control bg-danger-soft py-2 pl-8 pr-3 text-sm text-danger">{problems(m.error)!.map((x) => <li key={x}>{x}</li>)}</ul>}
       <div className="mt-3"><ErrorNote error={m.error && !problems(m.error) ? m.error : null} /></div>
     </Dialog>

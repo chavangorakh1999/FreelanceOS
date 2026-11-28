@@ -16,7 +16,7 @@ export interface TimeEntry {
   id: string; date: string; minutes: number; description: string; billable: boolean; runningSince: string | null;
   task: { id: string; title: string; key: string } | null; user: { id: string; name: string }; invoice: { id: string; number: string | null; status: string } | null;
 }
-interface TimeList { entries: TimeEntry[]; totals: { minutes: number; billableMinutes: number; unbilledMinutes: number; unbilledEntries: number }; rate: { amount: string; currency: string } | null }
+interface TimeList { entries: TimeEntry[]; totals: { minutes: number; billableMinutes: number; unbilledMinutes: number; unbilledEntries: number }; rate: { amount: string; currency: string } | null; currency: string | null }
 export type Running = (TimeEntry & { project: { id: string; name: string } }) | null;
 
 const hoursText = (minutes: number) => { const h = Math.round((minutes / 60) * 100) / 100; return `${h} h`; };
@@ -123,32 +123,40 @@ export function TimeTab({ projectId, projectName, closed }: { projectId: string;
               </section>))}
           </div>)}
       </Card>
-      {billing && <BillDialog projectId={projectId} projectName={projectName} unbilled={t.unbilledMinutes} rate={list.data!.rate} onClose={() => setBilling(false)} />}
+      {billing && <BillDialog projectId={projectId} projectName={projectName} unbilled={t.unbilledMinutes} rate={list.data!.rate} projectCurrency={list.data!.currency} onClose={() => setBilling(false)} />}
     </div>
   );
 }
 
-function BillDialog({ projectId, projectName, unbilled, rate, onClose }: { projectId: string; projectName: string; unbilled: number; rate: TimeList['rate']; onClose: () => void }) {
+function BillDialog({ projectId, projectName, unbilled, rate, projectCurrency, onClose }: { projectId: string; projectName: string; unbilled: number; rate: TimeList['rate']; projectCurrency: string | null; onClose: () => void }) {
   const me = useMe();
   const router = useRouter();
   const remembered = (() => { try { return JSON.parse(localStorage.getItem('fos.estimator.v1') ?? '{}') as { rate?: string; currency?: string }; } catch { return {}; } })();
   const [amount, setAmount] = useState(rate?.amount.replace(/\.0+$/, '') ?? remembered.rate ?? '');
-  const [currency, setCurrency] = useState(rate?.currency ?? remembered.currency ?? me.workspace.defaultCurrency);
+  const [currency, setCurrency] = useState(projectCurrency ?? remembered.currency ?? me.workspace.defaultCurrency);
   const [groupBy, setGroupBy] = useState<'task' | 'entry' | 'single'>('task');
-  const bill = useMutation({ mutationFn: () => api<{ invoiceId: string }>(`/projects/${projectId}/time/bill`, { body: { rate: amount, currency, groupBy } }), onSuccess: (r) => router.push(`/invoices/${r.invoiceId}`) });
+  const bill = useMutation({
+    mutationFn: async (send: boolean) => {
+      const r = await api<{ invoiceId: string }>(`/projects/${projectId}/time/bill`, { body: { rate: amount, currency, groupBy } });
+      // "Bill and send": the draft is issued and shared with the client straight away.
+      if (send) { await api(`/invoices/${r.invoiceId}/issue`, { body: {} }); await api(`/invoices/${r.invoiceId}/share`, { method: 'POST' }); }
+      return r;
+    },
+    onSuccess: (r) => router.push(`/invoices/${r.invoiceId}`),
+  });
   const valid = /^\d+(\.\d{1,2})?$/.test(amount) && Number(amount) > 0;
   const subtotal = valid ? (Math.round((unbilled / 60) * 100) / 100) * Number(amount) : 0;
   return (
     <Dialog open onClose={onClose} title={`Bill ${hoursText(unbilled)} on ${projectName}`}
-      footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" type="submit" form="bill-time" disabled={!valid || bill.isPending}>{bill.isPending ? 'Creating…' : 'Create draft invoice'}</Button></>}>
-      <form id="bill-time" className="grid gap-4" onSubmit={(e) => { e.preventDefault(); if (valid && !bill.isPending) bill.mutate(); }}>
+      footer={<><Button onClick={onClose}>Cancel</Button><Button type="submit" form="bill-time" disabled={!valid || bill.isPending}>Create draft</Button><Button variant="primary" disabled={!valid || bill.isPending} onClick={() => bill.mutate(true)}>{bill.isPending ? 'Working…' : 'Bill and send to client'}</Button></>}>
+      <form id="bill-time" className="grid gap-4" onSubmit={(e) => { e.preventDefault(); if (valid && !bill.isPending) bill.mutate(false); }}>
         <div className="grid grid-cols-[minmax(0,1fr)_120px] gap-3">
           <Field label="Hourly rate">{(id) => <Input id={id} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ''))} autoFocus />}</Field>
           <Field label="Currency">{(id) => <Select id={id} value={currency} onChange={(e) => setCurrency(e.target.value)}>{CURRENCIES.map(([c]) => <option key={c}>{c}</option>)}</Select>}</Field>
         </div>
         <Field label="Invoice lines">{(id) => <Select id={id} value={groupBy} onChange={(e) => setGroupBy(e.target.value as typeof groupBy)}>
           <option value="task">One line per task</option><option value="entry">One line per entry</option><option value="single">One line for all hours</option></Select>}</Field>
-        {valid && <p className="text-ink-2">{hoursText(unbilled)} × {amount} {currency} = <strong>{subtotal.toLocaleString(undefined, { maximumFractionDigits: 2 })} {currency}</strong> before tax. The invoice opens as a draft you can edit; the hours are marked billed.</p>}
+        {valid && <p className="text-ink-2">{hoursText(unbilled)} × {amount} {currency} = <strong>{subtotal.toLocaleString(undefined, { maximumFractionDigits: 2 })} {currency}</strong> before tax. “Create draft” lets you edit it first; “Bill and send” issues it and shares it with the client now. The hours are marked billed.</p>}
         <ErrorNote error={bill.error} />
       </form>
     </Dialog>

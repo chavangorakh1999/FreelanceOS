@@ -5,6 +5,7 @@ import { CheckCircle2, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { GettingStarted } from '@/components/getting-started';
+import { RecentProjects } from '@/components/recent-projects';
 import { Badge, Card, EmptyState, ErrorNote, PageHeader, Select, Spinner } from '@/components/ui';
 import { api, Dashboard } from '@/lib/api';
 import { useMe } from '@/lib/auth';
@@ -99,6 +100,7 @@ export default function DashboardPage() {
           {(Object.keys(PERIODS) as Period[]).map((k) => <option key={k} value={k}>{PERIODS[k]}</option>)}</Select>} />
       <ErrorNote error={error} />
       <GettingStarted />
+      <RecentProjects />
       {isLoading && <Spinner />}
       {data && fin && (
         <>

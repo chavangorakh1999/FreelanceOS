@@ -38,7 +38,10 @@ export class TimeService {
     const all = await this.prisma.timeEntry.groupBy({ by: ['billable'], where: { projectId, runningSince: null }, _sum: { minutes: true } });
     const unbilled = await this.prisma.timeEntry.aggregate({ where: { projectId, billable: true, invoiceId: null, runningSince: null }, _sum: { minutes: true }, _count: true });
     const total = all.reduce((s, r) => s + (r._sum.minutes ?? 0), 0);
+    // The currency to bill in: the one last billed, else the lead's (the client was quoted in it).
+    const lead = p.engagementId ? await this.prisma.engagement.findFirst({ where: { id: p.engagementId, workspaceId: a.workspaceId }, select: { currency: true } }) : null;
     return {
+      currency: p.hourlyRateCurrency ?? lead?.currency ?? null,
       entries: rows.map(present),
       totals: { minutes: total, billableMinutes: all.find((r) => r.billable)?._sum.minutes ?? 0, unbilledMinutes: unbilled._sum.minutes ?? 0, unbilledEntries: unbilled._count },
       rate: p.hourlyRateMinor !== null && p.hourlyRateCurrency ? { amount: toDecimalString(money(p.hourlyRateMinor, p.hourlyRateCurrency)), currency: p.hourlyRateCurrency } : null,

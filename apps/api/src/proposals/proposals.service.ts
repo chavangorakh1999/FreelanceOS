@@ -129,9 +129,9 @@ export class ProposalsService {
         const e = await tx.engagement.findFirst({ where: { id: engagementId, workspaceId: a.workspaceId, clientId: client.id } });
         if (!e) throw new DomainError('INVALID_ENGAGEMENT', 'That engagement does not belong to this client', 422);
       }
-      const tpl = await this.templates.find(tx, a.workspaceId, 'PROPOSAL', dto.templateId);
-      if (dto.templateId && !tpl) throw notFound('Template');
-      const body = (tpl?.body ?? {}) as { pricingModel?: string; currency?: string; sections?: { kind: string; title: string; body: string }[]; paymentTerms?: { label: string; kind: string; percentageBps?: number; dueInDays?: number }[]; lineItems?: { description: string; quantity: string; unitLabel?: string; unitRate: string; discountBps?: number; taxBps?: number }[] };
+      const tpl = dto.quick ? null : await this.templates.find(tx, a.workspaceId, 'PROPOSAL', dto.templateId);
+      if (dto.templateId && !tpl && !dto.quick) throw notFound('Template');
+      const body = (dto.quick ? await this.quickBody(tx, a.workspaceId, client.name, engagementId, dto.title) : tpl?.body ?? {}) as { pricingModel?: string; currency?: string; sections?: { kind: string; title: string; body: string }[]; paymentTerms?: { label: string; kind: string; percentageBps?: number; dueInDays?: number }[]; lineItems?: { description: string; quantity: string; unitLabel?: string; unitRate: string; discountBps?: number; taxBps?: number }[] };
       const ws = await tx.workspace.findUniqueOrThrow({ where: { id: a.workspaceId }, select: { defaultCurrency: true, name: true } });
       const currency = dto.currency ?? body.currency ?? ws.defaultCurrency;
       const subst = (t: string) => t.replaceAll('{{client.name}}', client.name).replaceAll('{{freelancer.name}}', ws.name);
@@ -161,6 +161,26 @@ export class ProposalsService {
       await this.audit.record(tx, { workspaceId: a.workspaceId, actorId: a.userId, action: 'proposal.created', targetType: 'proposal', targetId: proposal.id, objectVersion: 1, ip: a.ip, metadata: { number, clientId: client.id, projectId: project?.id ?? null } });
       return proposal;
     });
+  }
+
+  /**
+   * A draft that can be shared as it stands: a short introduction, the lead's requirements as the scope, standard terms
+   * and a 50/50 split. Pricing is added after (the calculator fills it). No [bracketed] guidance to replace.
+   */
+  private async quickBody(tx: Tx, workspaceId: string, clientName: string, engagementId: string | undefined, title: string) {
+    const e = engagementId ? await tx.engagement.findFirst({ where: { id: engagementId, workspaceId }, include: { requirements: { where: { kind: 'REQUIREMENT' }, orderBy: [{ position: 'asc' }, { createdAt: 'asc' }] } } }) : null;
+    const scope = e?.requirements.length
+      ? e.requirements.map((r) => `- ${r.title}${r.detail ? `: ${r.detail}` : ''}`).join('\n')
+      : `${title}, as discussed. The pricing below lists each part of the work.`;
+    return {
+      pricingModel: 'FIXED',
+      sections: [
+        { kind: 'INTRODUCTION', title: 'Introduction', body: `Thank you for the opportunity to work with ${clientName}. This proposal covers ${title}.${e?.description ? `\n\n${e.description}` : ''}` },
+        { kind: 'SCOPE', title: 'Scope of work', body: scope },
+        { kind: 'TERMS', title: 'Commercial terms', body: 'Fees are exclusive of applicable taxes unless stated. Work outside this scope is handled through a change request and priced separately. This proposal is valid until the date shown above.' },
+      ],
+      paymentTerms: [{ label: 'On acceptance', kind: 'UPFRONT', percentageBps: 5000 }, { label: 'On completion', kind: 'ON_COMPLETION', percentageBps: 5000 }],
+    };
   }
 
   /** Replace the full content of a DRAFT version. Totals are computed here, never trusted from the client. */

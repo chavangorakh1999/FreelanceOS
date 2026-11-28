@@ -25,7 +25,7 @@ function FinanceView() {
   const params = useSearchParams();
   const router = useRouter();
   const tab = (TABS.find(([k]) => k === params.get('tab'))?.[0] ?? 'overview') as Tab;
-  const [recording, setRecording] = useState(false);
+  const [recording, setRecording] = useState(params.get('pay') === '1'); // ?pay=1: opened from the Create menu
   const creating = params.get('new') === '1';
   const go = (t: Tab) => router.replace(`/finance?tab=${t}`);
 
