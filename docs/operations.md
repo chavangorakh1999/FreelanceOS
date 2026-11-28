@@ -24,6 +24,8 @@ For whoever runs FreelanceOS in production. PRD §10.3 (availability and reliabi
 
 ### Configuration
 
+Where to host it, and the settings each host needs: see [deploy.md](deploy.md).
+
 | Variable | Required | Notes |
 |---|---|---|
 | `DATABASE_URL` | yes | |

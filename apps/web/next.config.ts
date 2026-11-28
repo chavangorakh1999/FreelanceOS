@@ -19,6 +19,15 @@ const config: NextConfig = {
   transpilePackages: ['@freelanceos/shared'],
   poweredByHeader: false,
   async headers() { return [{ source: '/:path*', headers: securityHeaders }]; },
+  /**
+   * One origin for the browser: with API_ORIGIN set (and NEXT_PUBLIC_API_URL=/api), /api/* is forwarded to the API, so its
+   * SameSite=Strict refresh cookies are first-party even when the API lives on another domain (e.g. Vercel + App Runner).
+   * Not needed when web and API share a parent domain (app.example.com and api.example.com).
+   */
+  async rewrites() {
+    const api = process.env.API_ORIGIN?.replace(/\/$/, '');
+    return api ? [{ source: '/api/:path*', destination: `${api}/:path*` }] : [];
+  },
 };
 
 export default config;

@@ -34,7 +34,7 @@ export class PortalAuthController {
 
   private meta(req: Request) { return { ip: req.ip, userAgent: req.headers['user-agent']?.slice(0, 300) }; }
   private cookie(res: Response, s: IssuedPortalSession) {
-    res.cookie(PORTAL_REFRESH_COOKIE, s.refreshToken, { httpOnly: true, sameSite: 'strict', secure: this.env.nodeEnv === 'production', path: '/portal/auth', expires: s.refreshExpiresAt });
+    res.cookie(PORTAL_REFRESH_COOKIE, s.refreshToken, { httpOnly: true, sameSite: 'strict', secure: this.env.nodeEnv === 'production', path: `${this.env.cookiePathPrefix}/portal/auth`, expires: s.refreshExpiresAt });
   }
   private body(s: IssuedPortalSession) { return { accessToken: s.accessToken, expiresIn: s.expiresInSeconds }; }
 
@@ -65,7 +65,7 @@ export class PortalAuthController {
   @UseGuards(PortalGuard) @HttpCode(204) @Post('logout')
   async logout(@Portal() p: PortalContext, @Res({ passthrough: true }) res: Response) {
     await this.auth.logout(p.sessionId);
-    res.clearCookie(PORTAL_REFRESH_COOKIE, { path: '/portal/auth' });
+    res.clearCookie(PORTAL_REFRESH_COOKIE, { path: `${this.env.cookiePathPrefix}/portal/auth` });
   }
 
   @UseGuards(PortalGuard) @Get('me') me(@Portal() p: PortalContext) { return this.auth.me(p); }

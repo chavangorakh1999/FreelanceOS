@@ -26,6 +26,7 @@ import { AppConfigModule } from './config/config.module';
 import { DashboardController } from './dashboard/dashboard.controller';
 import { EngagementsModule } from './engagements/engagements.module';
 import { HealthController } from './health.controller';
+import { JobsController } from './jobs.controller';
 import { PrismaModule } from './prisma/prisma.module';
 import { DocumentsModule } from './documents/documents.module';
 import { ProposalsModule } from './proposals/proposals.module';
@@ -65,7 +66,7 @@ import { TemplatesModule } from './templates/templates.module';
     CalendarModule,
     PrivacyModule,
   ],
-  controllers: [HealthController, DashboardController],
+  controllers: [HealthController, DashboardController, JobsController],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: AuthGuard },

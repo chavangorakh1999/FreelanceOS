@@ -13,6 +13,8 @@ const PUBLIC = new Set([
   'post /portal/auth/password-reset', 'get /portal/auth/password-reset/:token', 'post /portal/auth/password-reset/confirm',
   // Cashfree's signed payment notifications; refused unless the HMAC matches the workspace's secret (gateway.e2e.ts).
   'post /webhooks/cashfree/:workspaceId',
+  // Scheduler-only: does not exist without CRON_SECRET, and refuses anything but that bearer secret (deploy.e2e.ts).
+  'post /internal/jobs/:job',
 ]);
 const RANDOM = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
 const fill = (path: string, ids: Record<string, string> = {}) =>
