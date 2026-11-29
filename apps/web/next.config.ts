@@ -17,6 +17,9 @@ const securityHeaders = [
 
 const config: NextConfig = {
   transpilePackages: ['@freelanceos/shared'],
+  // Read the shared package from its source, not its compiled dist/: a dist/ built before a change (it is not in git)
+  // made new exports undefined at runtime, and hosts like Vercel never build it at all.
+  turbopack: { resolveAlias: { '@freelanceos/shared': '../../packages/shared/src/index.ts' } },
   poweredByHeader: false,
   async headers() { return [{ source: '/:path*', headers: securityHeaders }]; },
   /**
