@@ -53,6 +53,8 @@ export class S3Storage implements FileStorage {
   constructor(private readonly cfg: S3Config) {
     this.s3 = new S3Client({
       region: cfg.region, endpoint: cfg.endpoint, forcePathStyle: !!cfg.endpoint,
+      // Non-AWS stores (R2, B2, MinIO) do not all accept the SDK's default extra checksums; send them only when required.
+      ...(cfg.endpoint ? { requestChecksumCalculation: 'WHEN_REQUIRED' as const, responseChecksumValidation: 'WHEN_REQUIRED' as const } : {}),
       credentials: cfg.accessKeyId && cfg.secretAccessKey ? { accessKeyId: cfg.accessKeyId, secretAccessKey: cfg.secretAccessKey } : undefined,
     });
   }
