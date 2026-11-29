@@ -9,9 +9,11 @@ import { skipTake } from '../common/pagination';
 import { renderProposalHtml } from '../documents/html';
 import { PdfService } from '../documents/pdf.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { BrandingService } from '../account/branding.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { NumberSequenceService } from '../sequences/number-sequence.service';
 import { TemplatesService } from '../templates/templates.service';
+import { adoptAcceptedProposal, projectForNewRecord } from '../projects/records';
 import { CreateProposalDto, DecisionDto, ListProposalsQuery, SaveVersionDto } from './proposals.dto';
 
 type Tx = Prisma.TransactionClient;
@@ -60,7 +62,7 @@ export class ProposalsService {
     private readonly seq: NumberSequenceService,
     private readonly templates: TemplatesService,
     private readonly pdf: PdfService,
-    private readonly notify: NotificationsService,
+    private readonly notify: NotificationsService, private readonly branding: BrandingService,
   ) {}
 
   // ───────── reads ─────────
@@ -70,6 +72,7 @@ export class ProposalsService {
       workspaceId: a.workspaceId, archivedAt: null,
       ...(q.clientId ? { clientId: q.clientId } : {}),
       ...(q.engagementId ? { engagementId: q.engagementId } : {}),
+      ...(q.projectId ? { projectId: q.projectId } : {}),
       ...(q.status ? { status: q.status } : {}),
       ...(q.q ? { OR: [{ title: { contains: q.q, mode: 'insensitive' } }, { number: { contains: q.q, mode: 'insensitive' } }, { client: { name: { contains: q.q, mode: 'insensitive' } } }] } : {}),
     };
@@ -77,7 +80,7 @@ export class ProposalsService {
       this.prisma.proposal.count({ where }),
       this.prisma.proposal.findMany({
         where, orderBy: { updatedAt: 'desc' }, ...skipTake(q),
-        include: { client: { select: { id: true, name: true } }, versions: { orderBy: { versionNumber: 'desc' }, take: 1 } },
+        include: { client: { select: { id: true, name: true } }, project: { select: { id: true, name: true, number: true } }, versions: { orderBy: { versionNumber: 'desc' }, take: 1 } },
       }),
     ]);
     return {
@@ -95,6 +98,7 @@ export class ProposalsService {
       include: {
         client: { select: { id: true, name: true } },
         engagement: { select: { id: true, title: true } },
+        project: { select: { id: true, name: true, number: true, status: true } },
         versions: { orderBy: { versionNumber: 'desc' } },
         decisions: { orderBy: { createdAt: 'desc' } },
         // What this proposal led to, so the next step is offered only when it has not been taken (PRD §8.1).
@@ -114,37 +118,69 @@ export class ProposalsService {
 
   create(a: AuthContext, dto: CreateProposalDto) {
     return this.prisma.$transaction(async (tx) => {
-      const client = await tx.client.findFirst({ where: { id: dto.clientId, workspaceId: a.workspaceId } });
+      const project = dto.projectId ? await projectForNewRecord(tx, a.workspaceId, dto.projectId, dto.clientId) : null;
+      const clientId = project?.clientId ?? dto.clientId;
+      if (!clientId) throw new DomainError('CLIENT_REQUIRED', 'Choose a client or create the proposal inside a project', 422);
+      const client = await tx.client.findFirst({ where: { id: clientId, workspaceId: a.workspaceId } });
       if (!client) throw notFound('Client');
       if (client.status === 'ARCHIVED') throw new DomainError('CLIENT_ARCHIVED', 'Restore this client before creating a proposal', 409);
-      if (dto.engagementId) {
-        const e = await tx.engagement.findFirst({ where: { id: dto.engagementId, workspaceId: a.workspaceId, clientId: client.id } });
+      const engagementId = dto.engagementId ?? project?.engagementId ?? undefined;
+      if (engagementId) {
+        const e = await tx.engagement.findFirst({ where: { id: engagementId, workspaceId: a.workspaceId, clientId: client.id } });
         if (!e) throw new DomainError('INVALID_ENGAGEMENT', 'That engagement does not belong to this client', 422);
       }
-      const tpl = await this.templates.find(tx, a.workspaceId, 'PROPOSAL', dto.templateId);
-      if (dto.templateId && !tpl) throw notFound('Template');
-      const body = (tpl?.body ?? {}) as { pricingModel?: string; sections?: { kind: string; title: string; body: string }[]; paymentTerms?: { label: string; kind: string; percentageBps?: number; dueInDays?: number }[] };
+      const tpl = dto.quick ? null : await this.templates.find(tx, a.workspaceId, 'PROPOSAL', dto.templateId);
+      if (dto.templateId && !tpl && !dto.quick) throw notFound('Template');
+      const body = (dto.quick ? await this.quickBody(tx, a.workspaceId, client.name, engagementId, dto.title) : tpl?.body ?? {}) as { pricingModel?: string; currency?: string; sections?: { kind: string; title: string; body: string }[]; paymentTerms?: { label: string; kind: string; percentageBps?: number; dueInDays?: number }[]; lineItems?: { description: string; quantity: string; unitLabel?: string; unitRate: string; discountBps?: number; taxBps?: number }[] };
       const ws = await tx.workspace.findUniqueOrThrow({ where: { id: a.workspaceId }, select: { defaultCurrency: true, name: true } });
-      const currency = dto.currency ?? ws.defaultCurrency;
+      const currency = dto.currency ?? body.currency ?? ws.defaultCurrency;
       const subst = (t: string) => t.replaceAll('{{client.name}}', client.name).replaceAll('{{freelancer.name}}', ws.name);
 
+      // Pricing lines from a saved template carry over when the currency matches (rates are in that currency).
+      const tplLines = body.currency === currency ? (body.lineItems ?? []) : [];
+      const priced = tplLines.map((l) => ({ description: subst(l.description), quantity: l.quantity, unitRate: this.parse(l.unitRate, currency), discountBps: l.discountBps ?? 0, taxBps: l.taxBps ?? 0 }));
+      const calc = calculateInvoice(currency, priced);
       const number = await this.seq.nextDocumentNumber(tx, a.workspaceId, 'PROPOSAL', 'PROP');
       const proposal = await tx.proposal.create({
         data: {
-          workspaceId: a.workspaceId, clientId: client.id, engagementId: dto.engagementId, number, title: dto.title, createdById: a.userId,
+          workspaceId: a.workspaceId, clientId: client.id, engagementId, projectId: project?.id, number, title: dto.title, createdById: a.userId,
           versions: {
             create: {
               workspaceId: a.workspaceId, versionNumber: 1, currency, createdById: a.userId,
+              // Valid for 30 days unless changed, so a new draft is never blocked on a date nobody thought about.
+              validUntil: new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate() + 30)),
               pricingModel: (body.pricingModel as never) ?? 'FIXED',
+              subtotalMinor: calc.subtotal.amountMinor, discountMinor: calc.discountTotal.amountMinor, taxMinor: calc.taxTotal.amountMinor, totalMinor: calc.total.amountMinor,
+              lineItems: { create: priced.map((l, i) => ({ workspaceId: a.workspaceId, position: i, description: l.description, quantity: l.quantity, unitLabel: tplLines[i]!.unitLabel ?? 'unit', unitRateMinor: l.unitRate.amountMinor, discountBps: l.discountBps, taxBps: l.taxBps, netMinor: calc.lines[i]!.net.amountMinor, taxMinor: calc.lines[i]!.tax.amountMinor })) },
               sections: { create: (body.sections ?? []).map((s, i) => ({ workspaceId: a.workspaceId, position: i, kind: s.kind as never, title: s.title, body: subst(s.body) })) },
               paymentTerms: { create: (body.paymentTerms ?? []).map((t, i) => ({ workspaceId: a.workspaceId, position: i, label: t.label, kind: t.kind as never, percentageBps: t.percentageBps ?? null, dueInDays: t.dueInDays ?? null })) },
             },
           },
         },
       });
-      await this.audit.record(tx, { workspaceId: a.workspaceId, actorId: a.userId, action: 'proposal.created', targetType: 'proposal', targetId: proposal.id, objectVersion: 1, ip: a.ip, metadata: { number, clientId: client.id } });
+      await this.audit.record(tx, { workspaceId: a.workspaceId, actorId: a.userId, action: 'proposal.created', targetType: 'proposal', targetId: proposal.id, objectVersion: 1, ip: a.ip, metadata: { number, clientId: client.id, projectId: project?.id ?? null } });
       return proposal;
     });
+  }
+
+  /**
+   * A draft that can be shared as it stands: a short introduction, the lead's requirements as the scope, standard terms
+   * and a 50/50 split. Pricing is added after (the calculator fills it). No [bracketed] guidance to replace.
+   */
+  private async quickBody(tx: Tx, workspaceId: string, clientName: string, engagementId: string | undefined, title: string) {
+    const e = engagementId ? await tx.engagement.findFirst({ where: { id: engagementId, workspaceId }, include: { requirements: { where: { kind: 'REQUIREMENT' }, orderBy: [{ position: 'asc' }, { createdAt: 'asc' }] } } }) : null;
+    const scope = e?.requirements.length
+      ? e.requirements.map((r) => `- ${r.title}${r.detail ? `: ${r.detail}` : ''}`).join('\n')
+      : `${title}, as discussed. The pricing below lists each part of the work.`;
+    return {
+      pricingModel: 'FIXED',
+      sections: [
+        { kind: 'INTRODUCTION', title: 'Introduction', body: `Thank you for the opportunity to work with ${clientName}. This proposal covers ${title}.${e?.description ? `\n\n${e.description}` : ''}` },
+        { kind: 'SCOPE', title: 'Scope of work', body: scope },
+        { kind: 'TERMS', title: 'Commercial terms', body: 'Fees are exclusive of applicable taxes unless stated. Work outside this scope is handled through a change request and priced separately. This proposal is valid until the date shown above.' },
+      ],
+      paymentTerms: [{ label: 'On acceptance', kind: 'UPFRONT', percentageBps: 5000 }, { label: 'On completion', kind: 'ON_COMPLETION', percentageBps: 5000 }],
+    };
   }
 
   /** Replace the full content of a DRAFT version. Totals are computed here, never trusted from the client. */
@@ -226,13 +262,17 @@ export class ProposalsService {
   }
 
   /** A replacement proposal (e.g. after acceptance): new identity, content copied from the latest version. */
-  duplicate(a: AuthContext, id: string) {
+  duplicate(a: AuthContext, id: string, intoProjectId?: string) {
     return this.prisma.$transaction(async (tx) => {
       const p = await tx.proposal.findFirst({ where: { id, workspaceId: a.workspaceId }, include: { versions: { orderBy: { versionNumber: 'desc' }, take: 1, include: FULL } } });
       if (!p) throw notFound('Proposal');
+      // Copying a past proposal into another project: it takes that project's client and lead.
+      const target = intoProjectId ? await projectForNewRecord(tx, a.workspaceId, intoProjectId) : null;
       const number = await this.seq.nextDocumentNumber(tx, a.workspaceId, 'PROPOSAL', 'PROP');
       const copy = await tx.proposal.create({
-        data: { workspaceId: a.workspaceId, clientId: p.clientId, engagementId: p.engagementId, number, title: `${p.title} (copy)`, createdById: a.userId },
+        data: target
+          ? { workspaceId: a.workspaceId, clientId: target.clientId, engagementId: target.engagementId, projectId: target.id, number, title: target.name, createdById: a.userId }
+          : { workspaceId: a.workspaceId, clientId: p.clientId, engagementId: p.engagementId, projectId: p.projectId, number, title: `${p.title} (copy)`, createdById: a.userId },
       });
       await this.copyVersion(tx, a, p.versions[0]!, copy.id, 1);
       await this.audit.record(tx, { workspaceId: a.workspaceId, actorId: a.userId, action: 'proposal.duplicated', targetType: 'proposal', targetId: copy.id, ip: a.ip, metadata: { from: p.number, number } });
@@ -262,6 +302,7 @@ export class ProposalsService {
         data: { workspaceId: a.workspaceId, proposalId: id, versionId: v.id, decision: dto.decision, channel: dto.channel, decidedAt, recordedById: a.portalUserId ? null : a.userId, decidedByPortalUserId: a.portalUserId ?? null, note: dto.note },
       });
       await tx.proposal.update({ where: { id }, data: { status: dto.decision, ...(dto.decision === 'ACCEPTED' ? { acceptedVersionId: v.id } : {}) } });
+      if (dto.decision === 'ACCEPTED') await adoptAcceptedProposal(tx, a.workspaceId, id);
       await this.audit.record(tx, {
         workspaceId: a.workspaceId, actorId: a.userId, actorType: a.portalUserId ? 'CLIENT_CONTACT' : 'USER', action: `proposal.${dto.decision.toLowerCase()}`, targetType: 'proposal', targetId: id, objectVersion: n, ip: a.ip,
         metadata: { channel: dto.channel, total: v.totalMinor.toString(), currency: v.currency, decisionId: decision.id },
@@ -288,6 +329,7 @@ export class ProposalsService {
     if (!p) throw notFound('Proposal');
     const v = await this.loadVersion(this.prisma, a, id, n);
     const html = renderProposalHtml({
+      logo: await this.branding.dataUrl(a.workspaceId),
       number: p.number, title: p.title, versionNumber: v.versionNumber, status: v.status, currency: v.currency, locale: p.workspace.locale,
       workspaceName: p.workspace.name, clientName: p.client.name, validUntil: v.validUntil ? v.validUntil.toISOString().slice(0, 10) : null,
       pricingModel: v.pricingModel, summary: v.summary, sections: v.sections,

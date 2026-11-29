@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import { ProposalBadge } from '@/components/status';
-import { Button, Card, Dialog, EmptyState, ErrorNote, Field, Input, PageHeader, Select, Spinner, Table, Td, Th, RowLink } from '@/components/ui';
+import { Button, Card, Dialog, EmptyState, ErrorNote, Field, Input, PageHeader, Select, Spinner, Table, Td, Th, RowLink, btnSecondary } from '@/components/ui';
 import { api, ApiError, Client, Engagement, Paged, ProposalSummary, TemplateInfo } from '@/lib/api';
 import { fmtDate, fmtMoney } from '@/lib/format';
 
@@ -28,7 +28,7 @@ function ProposalsView() {
     <>
       <title>Proposals, FreelanceOS</title>
       <PageHeader title="Proposals" subtitle="Priced offers, versioned so you always know exactly what the client saw."
-        actions={<Button variant="primary" onClick={() => router.push('/proposals?new=1')}>New proposal</Button>} />
+        actions={<><Link href="/estimator" className={btnSecondary}>Price calculator</Link><Button variant="primary" onClick={() => router.push('/proposals?new=1')}>New proposal</Button></>} />
       <Card className="py-6" aria-label="Proposals">
         <div className="flex flex-wrap items-end gap-3 px-6 pb-5">
           <div className="min-w-[220px] flex-1"><Field label="Search">{(id) => <Input id={id} type="search" placeholder="Title, number or client" value={q} onChange={(e) => setQ(e.target.value)} />}</Field></div>
@@ -80,7 +80,7 @@ function NewProposalDialog({ open, onClose, defaultClientId, defaultEngagementId
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" type="submit" form="new-proposal" disabled={m.isPending || !clientId}>{m.isPending ? 'Creating…' : 'Create proposal'}</Button></>}>
       <form id="new-proposal" className="grid gap-4" onSubmit={(e) => { e.preventDefault(); m.mutate(); }}>
         <Field label="Client">{(id) => <Select id={id} required value={clientId} onChange={(e) => setF({ ...f, clientId: e.target.value, engagementId: '' })}><option value="" disabled>Select a client…</option>{clients.data?.items.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>}</Field>
-        <Field label="Engagement (optional)">{(id) => <Select id={id} value={f.engagementId} onChange={set('engagementId')} disabled={!clientId}><option value="">None</option>{engagements.data?.items.map((e) => <option key={e.id} value={e.id}>{e.title}</option>)}</Select>}</Field>
+        <Field label="Lead (optional)">{(id) => <Select id={id} value={f.engagementId} onChange={set('engagementId')} disabled={!clientId}><option value="">None</option>{engagements.data?.items.map((e) => <option key={e.id} value={e.id}>{e.title}</option>)}</Select>}</Field>
         <Field label="Title">{(id) => <Input id={id} required value={f.title} onChange={set('title')} placeholder="e.g. Billing portal rebuild" />}</Field>
         <Field label="Start from template" hint={templates.data?.find((t) => t.id === f.templateId)?.description ?? 'Defaults to the first template.'}>
           {(id, d) => <Select id={id} aria-describedby={d} value={f.templateId} onChange={set('templateId')}><option value="">Default</option>{templates.data?.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</Select>}

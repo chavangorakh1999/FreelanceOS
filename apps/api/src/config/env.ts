@@ -14,6 +14,19 @@ export interface Env {
   /** Private file storage root for documents. Never served directly. */
   storageDir: string;
   maxUploadBytes: number;
+  /** Where Cashfree and other services reach this API (webhooks). */
+  apiPublicUrl: string;
+  /** 32-byte key (base64) for gateway secrets at rest. Derived from the JWT secret when not set; set it in production. */
+  secretsKey: string | undefined;
+  /** "disk" (default) or "s3" for any S3-compatible bucket; hosts without a lasting disk need "s3". */
+  storageDriver: 'disk' | 's3';
+  s3: { bucket: string; region: string; endpoint?: string; prefix?: string; accessKeyId?: string; secretAccessKey?: string } | undefined;
+  /** How many proxies sit in front of the API (load balancer, the web app's /api proxy): decides the client IP for rate limits. */
+  trustProxy: number;
+  /** Path the browser uses to reach the API when the web app proxies it (e.g. "/api"); refresh cookies are scoped under it. */
+  cookiePathPrefix: string;
+  /** Bearer secret for POST /internal/jobs/run, called by a scheduler when background timers are off. */
+  cronSecret: string | undefined;
 }
 
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
@@ -24,6 +37,12 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   };
   if (source.EMAIL_PROVIDER === 'smtp' && !source.SMTP_URL) throw new Error('SMTP_URL is required when EMAIL_PROVIDER=smtp');
   const secret = need('JWT_ACCESS_SECRET');
+  if (source.NODE_ENV === 'production') {
+    // Mistakes that only show up once real data is at stake: refuse to start instead.
+    if (!source.SECRETS_KEY) throw new Error('SECRETS_KEY is required in production (32 random bytes, base64)');
+    if (!/^https:\/\//.test(source.WEB_ORIGIN ?? '')) throw new Error('WEB_ORIGIN must be the https address of the web app in production');
+    if (source.CRON_SECRET && source.CRON_SECRET.length < 24) throw new Error('CRON_SECRET must be at least 24 characters');
+  }
   if (secret.length < 32) throw new Error('JWT_ACCESS_SECRET must be at least 32 characters');
   return {
     databaseUrl: need('DATABASE_URL'),
@@ -39,5 +58,15 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     emailWorker: (source.EMAIL_WORKER ?? 'on') !== 'off',
     storageDir: source.STORAGE_DIR ?? './var/storage',
     maxUploadBytes: Number(source.MAX_UPLOAD_MB ?? 20) * 1024 * 1024,
+    apiPublicUrl: (source.API_PUBLIC_URL ?? `http://localhost:${source.PORT ?? 4000}`).replace(/\/$/, ''),
+    secretsKey: source.SECRETS_KEY,
+    storageDriver: source.STORAGE_DRIVER === 's3' ? 's3' : 'disk',
+    s3: source.STORAGE_DRIVER === 's3' ? {
+      bucket: need('S3_BUCKET'), region: source.S3_REGION ?? 'auto', endpoint: source.S3_ENDPOINT || undefined, prefix: source.S3_PREFIX || undefined,
+      accessKeyId: source.S3_ACCESS_KEY_ID || undefined, secretAccessKey: source.S3_SECRET_ACCESS_KEY || undefined,
+    } : undefined,
+    trustProxy: Number(source.TRUST_PROXY ?? 1),
+    cookiePathPrefix: (source.COOKIE_PATH_PREFIX ?? '').replace(/\/$/, ''),
+    cronSecret: source.CRON_SECRET || undefined,
   };
 }

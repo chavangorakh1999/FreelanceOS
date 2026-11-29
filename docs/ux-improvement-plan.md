@@ -113,3 +113,63 @@ Measured with `ops/e2e/real-user.cjs` (counts every click, field, choice and upl
 Every screen was captured at 1440 px and 390 px and reviewed. Fixed along the way: the board pushed the phone page sideways, the
 project tabs overflowed on phones, signer buttons wrapped, drawn signatures carried empty margins, and the portal task row was
 cramped on phones.
+
+## Project-first navigation
+
+Only leads live outside a project. A lead becomes a project with one click (*Start project*), and everything after that is made
+inside the project, which already knows its client and lead: Proposals, Agreements, Scope, Work, Changes, Invoices and Documents
+are tabs of the project, and the Overview shows the one next step (write the proposal, draft the agreement, get it signed,
+approve the scope). The sidebar keeps Leads and Projects, plus Calendar, Finance, Activity and Settings for views across projects. Clients sit
+under Leads, as a tab beside the pipeline. The Create menu offers Lead, Project and Client.
+
+Data: proposals and agreements carry a `projectId` (backfilled from projects started from them; a database trigger keeps it to the
+same workspace and client). A proposal accepted inside a project becomes its source and fills an empty first scope draft; an
+agreement drafted from it lands in the same project, and becomes the project's agreement once signed. Older records without a
+project still open from search and their client page.
+
+## Review fixes: first run, business profile, safety nets
+
+From a fresh-account review (sign-up to first proposal, watched in a browser):
+- **Business profile** in Settings: legal name, address, tax ID, how clients pay (bank, UPI, link), currency, time zone, invoice
+  prefix, payment terms, default tax. Issued invoices carry the address and tax ID; unpaid invoices and the portal show how to pay.
+  Draft invoices warn while the profile is incomplete. Sign-up asks for the billing currency and takes the browser's time zone.
+- **Forgot password** for you and for clients: one-hour, single-use links; every device signed out after a reset.
+- **No lost work:** leaving a page with unsaved edits (proposal, agreement, invoice, scope, profile) asks first; closing the tab
+  shows the browser's prompt.
+- **No duplicates:** identical changes sent while the first is in flight (a double-click) share one request.
+- **First run:** "Get started" checklist on the dashboard until the four first steps are done; the first lead creates its client in
+  the same dialog; new proposals are valid for 30 days by default; a real 404 page; "not found" said once.
+Checked by `ops/e2e/first-run.cjs` and `apps/api/test/account.e2e.ts`.
+
+## Hours to cash: time tracking and paying from the invoice
+
+- **Time tab on every project:** a start/stop timer (one at a time; it also shows in the header on every page), or type hours as
+  1:30, 1.5h or 90m with a date, a task and a billable switch. The log groups by day with totals: logged, billable, not yet billed.
+- **Bill hours in one dialog:** unbilled billable hours become a draft invoice for the project's client, one line per task (or per
+  entry, or one line), at a rate remembered per project; the workspace's default tax applies. Billed hours are locked; deleting
+  the draft or voiding the invoice releases them to be billed again. A database trigger keeps entries, tasks and invoices to the
+  same project and client; one running timer per person is a unique index.
+- **Pay from the invoice:** with a UPI ID in the business profile, INR invoices show a UPI QR (computers) or a "Pay with a UPI app"
+  button (phones) with the amount and invoice number filled in; a payment-page link (Razorpay, Stripe, PayPal) gets {amount},
+  {currency} and {invoice} filled in. Both are on the PDF too. The client can press "I've paid this" with a reference; you get a
+  notification (once a day per invoice) and record the payment against your bank statement.
+Checked by `apps/api/test/time.e2e.ts` and `ops/e2e/time-payments.cjs`.
+
+## Faster proposals
+
+- **Your own templates:** "Save as template" on any proposal keeps its sections, pricing lines (with currency), payment terms
+  and pricing model; the client's name becomes a placeholder. New proposals start from it with prices filled in (when the
+  currency matches). Templates can be deleted, and the name reused.
+- **Copy a past proposal** from the project's New proposal dialog ("Start from" lists templates and past proposals): the copy
+  takes the project's client, lead and name.
+- **Calculator inside the editor:** "Price with the calculator" on a draft opens the calculator for that proposal; "Use in
+  PROP-…" replaces its pricing lines, payment terms and pricing model and keeps the text. New lines use the workspace's
+  default tax instead of a fixed 18%.
+Measured: from a lead to a priced draft from a template, 4 actions. Checked by `apps/api/test/templates.e2e.ts` and
+`ops/e2e/faster-proposal.cjs`.
+
+## Logo
+
+Settings > Business profile takes a logo (PNG, JPEG or WebP, up to 1 MB, checked by its bytes; no SVG, which can carry
+script). It prints at the top of invoice, proposal and agreement PDFs and replaces the letter mark in the client portal
+header. Stored privately like documents and served only to the workspace and its portal users.

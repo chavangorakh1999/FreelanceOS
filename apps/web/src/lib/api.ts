@@ -27,7 +27,24 @@ export function refreshSession(): Promise<boolean> {
 
 interface Options { method?: string; body?: unknown; headers?: Record<string, string>; query?: Record<string, string | number | boolean | undefined | null> }
 
-export async function api<T = unknown>(path: string, opts: Options = {}, retried = false): Promise<T> {
+const inFlight = new Map<string, Promise<unknown>>();
+
+/**
+ * Sends a request. Two identical changes sent while the first is still on its way (a double-click, a key held down)
+ * share one request and one answer, so nothing is ever created twice by accident.
+ */
+export function api<T = unknown>(path: string, opts: Options = {}, retried = false): Promise<T> {
+  const method = opts.method ?? (opts.body ? 'POST' : 'GET');
+  if (method === 'GET' || retried) return send<T>(path, opts, retried);
+  const key = JSON.stringify([method, path, opts.query ?? null, opts.body ?? null, opts.headers ?? null]);
+  const pending = inFlight.get(key);
+  if (pending) return pending as Promise<T>;
+  const p = send<T>(path, opts, retried).finally(() => inFlight.delete(key));
+  inFlight.set(key, p);
+  return p;
+}
+
+async function send<T>(path: string, opts: Options, retried: boolean): Promise<T> {
   const qs = opts.query
     ? '?' + new URLSearchParams(Object.entries(opts.query).filter(([, v]) => v !== undefined && v !== null && v !== '').map(([k, v]) => [k, String(v)])).toString()
     : '';
@@ -49,6 +66,9 @@ export async function api<T = unknown>(path: string, opts: Options = {}, retried
   }
   return data as T;
 }
+
+/** A missing record already says so in the page title; show any other error. */
+export const unlessNotFound = (e: unknown) => (e instanceof ApiError && e.status === 404 ? null : e);
 
 /** Multipart upload with the same auth, refresh and error envelope as `api`. The browser sets the boundary. */
 export async function upload<T = unknown>(path: string, form: FormData, retried = false): Promise<T> {
@@ -126,13 +146,14 @@ export async function downloadFile(path: string, fallbackName: string): Promise<
 
 export type ProposalStatus = 'DRAFT' | 'SHARED' | 'ACCEPTED' | 'REJECTED' | 'CHANGES_REQUESTED';
 export type VersionStatus = ProposalStatus | 'SUPERSEDED';
+export interface ProjectRef { id: string; name: string; number: string; status?: ProjectStatus }
 export interface ProposalSummary {
-  id: string; number: string; title: string; status: ProposalStatus; client: { id: string; name: string };
+  id: string; number: string; title: string; status: ProposalStatus; client: { id: string; name: string }; project?: ProjectRef | null;
   latestVersion: { versionNumber: number; status: VersionStatus; validUntil: string | null; total: MoneyJson };
 }
 export interface ProposalDetail {
   id: string; number: string; title: string; status: ProposalStatus; acceptedVersionId: string | null;
-  client: { id: string; name: string }; engagement: { id: string; title: string } | null;
+  client: { id: string; name: string }; engagement: { id: string; title: string } | null; project: ProjectRef | null;
   versions: { id: string; versionNumber: number; status: VersionStatus; sharedAt: string | null; validUntil: string | null; totals: { total: MoneyJson } }[];
   decisions: { id: string; versionId: string; decision: 'ACCEPTED' | 'REJECTED' | 'CHANGES_REQUESTED'; channel: string; decidedAt: string; note: string | null }[];
   agreements: { id: string; number: string; title: string; status: AgreementStatus }[];
@@ -152,7 +173,7 @@ export interface AgreementSummary {
   client: { id: string; name: string }; proposal: { id: string; number: string } | null;
 }
 export interface AgreementDetail extends AgreementSummary {
-  voidReason: string | null; proposal: { id: string; number: string; title: string } | null;
+  voidReason: string | null; proposal: { id: string; number: string; title: string } | null; project: ProjectRef | null;
   versions: { id: string; versionNumber: number; status: string; sentAt: string | null; signedAt: string | null; contentHash: string | null }[];
 }
 export interface Signer { id: string; role: 'FREELANCER' | 'CLIENT' | 'WITNESS'; name: string; email: string; signingOrder: number; status: 'PENDING' | 'SIGNED' | 'DECLINED'; signedAt: string | null; declineReason: string | null }
@@ -256,7 +277,7 @@ export interface PaymentDetail extends PaymentSummary {
   allocations: { id: string; createdAt: string; invoice: { id: string; number: string | null }; cash: MoneyJson; withholding: MoneyJson }[];
 }
 export interface CurrencyOverview {
-  currency: string; invoiced: MoneyJson; cashReceived: MoneyJson; withheld: MoneyJson; credited: MoneyJson; outstanding: MoneyJson; overdue: MoneyJson; unallocatedCash: MoneyJson;
+  currency: string; invoiced: MoneyJson; cashReceived: MoneyJson; withheld: MoneyJson; credited: MoneyJson; outstanding: MoneyJson; overdue: MoneyJson; unallocatedCash: MoneyJson; expenses: MoneyJson;
   openInvoices: number; overdueInvoices: number; ageing: { bucket: 'NOT_DUE' | 'DAYS_1_30' | 'DAYS_31_60' | 'DAYS_61_90' | 'DAYS_90_PLUS'; amount: MoneyJson }[];
 }
 export interface FinanceOverview { period: { from: string; to: string }; asOf: string; currencies: CurrencyOverview[] }
@@ -287,3 +308,17 @@ export interface DocumentDetail extends Omit<DocumentSummary, 'current'> {
 }
 export type CalendarType = 'milestone' | 'task' | 'proposal' | 'invoice' | 'agreement';
 export interface CalendarEvent { id: string; type: CalendarType; date: string; title: string; subtitle: string; href: string; state: 'open' | 'overdue' | 'done' }
+
+// ───────── Expenses and profit ─────────
+
+export type ExpenseCategory = 'SOFTWARE' | 'HOSTING' | 'CONTRACTOR' | 'HARDWARE' | 'TRAVEL' | 'MARKETING' | 'FEES' | 'OFFICE' | 'OTHER';
+export interface Expense {
+  id: string; date: string; amount: MoneyJson; category: ExpenseCategory; description: string; vendor: string | null; billable: boolean; createdAt: string;
+  project: { id: string; name: string; client: { id: string; name: string } } | null;
+  receipt: { id: string; title: string } | null; invoice: { id: string; number: string | null; status: string } | null;
+}
+export interface ExpensePage extends Paged<Expense> { totals: MoneyJson[] }
+export interface ProjectProfit {
+  minutes: number;
+  currencies: { currency: string; invoiced: MoneyJson; received: MoneyJson; expenses: MoneyJson; profit: MoneyJson; unbilledExpenses: MoneyJson; perHour: MoneyJson | null }[];
+}

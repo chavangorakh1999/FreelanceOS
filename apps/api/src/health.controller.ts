@@ -1,14 +1,12 @@
 import { Controller, Get, Headers, Inject, NotFoundException, Res } from '@nestjs/common';
 import { SkipThrottle } from '@nestjs/throttler';
 import type { Response } from 'express';
-import { randomUUID } from 'node:crypto';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
 import { Public } from './common/auth';
 import { ENV } from './config/config.module';
 import type { Env } from './config/env';
 import { metrics } from './observability/metrics';
 import { PrismaService } from './prisma/prisma.service';
+import { FILE_STORAGE, FileStorage } from './library/storage';
 
 /**
  * Probes for the platform and the on-call person (PRD §10.3: monitor errors, queue health, database health, email delivery).
@@ -20,17 +18,14 @@ import { PrismaService } from './prisma/prisma.service';
 @SkipThrottle()
 @Controller()
 export class HealthController {
-  constructor(private readonly prisma: PrismaService, @Inject(ENV) private readonly env: Env) {}
+  constructor(private readonly prisma: PrismaService, @Inject(ENV) private readonly env: Env, @Inject(FILE_STORAGE) private readonly storage: FileStorage) {}
 
   @Get('health/live') live() { return { status: 'ok' }; }
 
   private async probe() {
     const checks: Record<string, 'ok' | 'fail'> = { database: 'ok', storage: 'ok' };
     try { await this.prisma.$queryRaw`SELECT 1`; } catch { checks.database = 'fail'; }
-    try {
-      const dir = resolve(this.env.storageDir); await mkdir(dir, { recursive: true, mode: 0o700 });
-      const f = join(dir, `.probe-${randomUUID()}`); await writeFile(f, 'ok'); await rm(f);
-    } catch { checks.storage = 'fail'; }
+    try { await this.storage.probe(); } catch { checks.storage = 'fail'; }
     let email = { pending: 0, failed: 0, dead: 0, oldestPendingSeconds: 0 };
     if (checks.database === 'ok') {
       const [row] = await this.prisma.$queryRaw<{ pending: bigint; failed: bigint; dead: bigint; oldest: number | null }[]>`

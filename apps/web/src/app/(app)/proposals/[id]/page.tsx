@@ -1,20 +1,25 @@
 'use client';
 
+import { blankIn, useAutosave, useUnsavedChanges } from '@/lib/unsaved';
+import { SaveState } from '@/components/save-state';
 import { WhoSees } from '@/components/who-sees';
 import { Crumbs } from '@/components/crumbs';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { calculateInvoice, formatMoney, hasPlaceholder, parseMoney, placeholderTitles } from '@freelanceos/shared';
-import { ChevronDown, ChevronUp, Download, FilePlus2, Plus, Trash2 } from 'lucide-react';
+import { Calculator, ChevronDown, ChevronUp, Download, FilePlus2, Plus, Trash2 } from 'lucide-react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { CommentsPanel } from '@/components/comments';
 import { LinkedRecords } from '@/components/linked-records';
 import { AgreementBadge, LockedBadge, ProjectBadge, ProposalBadge } from '@/components/status';
 import { Badge, Button, Card, Dialog, ErrorNote, Field, Input, PageHeader, Select, Spinner, Table, Td, Textarea, Th, btnPrimary, btnSecondary } from '@/components/ui';
-import { api, ApiError, downloadFile, ProposalDetail, ProposalVersion } from '@/lib/api';
-import { fmtDate, fmtDateTime, fmtMoney } from '@/lib/format';
+import { api, ApiError, downloadFile, ProposalDetail, ProposalVersion, unlessNotFound } from '@/lib/api';
+import { fmtDate, fmtDateTime, fmtMoney, trimDecimal } from '@/lib/format';
 import type { CommentItem } from '@/lib/portal-api';
+
+/** Fields the server requires: autosave waits while any is blank. */
+const AUTOSAVE_REQUIRED = ['title', 'description', 'label'];
 
 const PRICING = ['FIXED', 'MILESTONE', 'HOURLY', 'DAILY', 'TIME_AND_MATERIALS', 'RETAINER', 'HYBRID'];
 const CURRENCIES = ['INR', 'USD', 'EUR', 'GBP', 'AED', 'AUD', 'CAD', 'SGD'];
@@ -30,13 +35,16 @@ export default function ProposalPage() {
   const version = useQuery({ queryKey: ['proposal', id, 'v', n], queryFn: () => api<ProposalVersion>(`/proposals/${id}/versions/${n}`), enabled: !!detail.data });
   const [deciding, setDeciding] = useState(false);
   const [pdfError, setPdfError] = useState<unknown>(null);
+  const [savingTemplate, setSavingTemplate] = useState(false);
+  const router = useRouter();
+  const draftAgreement = useMutation({ mutationFn: () => api<{ id: string }>('/agreements', { body: { proposalId: id } }), onSuccess: (a) => router.push(`/agreements/${a.id}`) });
 
   const refresh = () => { void qc.invalidateQueries({ queryKey: ['proposal', id] }); void qc.invalidateQueries({ queryKey: ['proposals'] }); };
   const newVersion = useMutation({ mutationFn: () => api<ProposalVersion>(`/proposals/${id}/versions`, { method: 'POST' }), onSuccess: (v) => { refresh(); setPicked(v.versionNumber); } });
   const duplicate = useMutation({ mutationFn: () => api<{ id: string }>(`/proposals/${id}/duplicate`, { method: 'POST' }), onSuccess: (p) => { refresh(); window.location.assign(`/proposals/${p.id}`); } });
 
   if (detail.isLoading) return <Spinner />;
-  if (detail.error || !detail.data) return <><PageHeader title="Proposal not found" /><ErrorNote error={detail.error} /><Link href="/proposals" className="text-accent hover:underline">Back to proposals</Link></>;
+  if (detail.error || !detail.data) return <><PageHeader title="Proposal not found" subtitle="It may have been removed, or the link is incomplete." /><ErrorNote error={unlessNotFound(detail.error)} /><Link href="/proposals" className="text-accent hover:underline">Back to proposals</Link></>;
   const p = detail.data;
   const latest = p.versions[0]!;
   const v = version.data;
@@ -45,11 +53,11 @@ export default function ProposalPage() {
   return (
     <>
       <title>{`${p.title}, FreelanceOS`}</title>
-      <Crumbs items={[{ label: 'Proposals', href: '/proposals' }, { label: p.number }]} />
+      <Crumbs items={p.project ? [{ label: 'Projects', href: '/projects' }, { label: p.project.name, href: `/projects/${p.project.id}?tab=proposals` }, { label: p.number }] : [{ label: 'Proposals', href: '/proposals' }, { label: p.number }]} />
       <PageHeader title={p.title} subtitle={`${p.number}, ${p.client.name}${p.engagement ? `, ${p.engagement.title}` : ''}`}
         actions={<div className="flex flex-wrap items-center gap-2">{v?.status === 'DRAFT' && <ProposalBadge status={p.status} />}
           <Button onClick={() => { setPdfError(null); downloadFile(`/proposals/${id}/versions/${n}/pdf`, `${p.number}-v${n}.pdf`).catch(setPdfError); }}><Download size={16} aria-hidden="true" />PDF</Button></div>} />
-      <ErrorNote error={pdfError ?? newVersion.error ?? duplicate.error} />
+      <ErrorNote error={pdfError ?? newVersion.error ?? duplicate.error ?? draftAgreement.error} />
 
       <div className="flex flex-wrap items-start gap-6">
         <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-6">
@@ -64,14 +72,17 @@ export default function ProposalPage() {
             <div className="flex flex-col gap-2">
               {isLive && <Button variant="primary" onClick={() => setDeciding(true)}>Record client decision</Button>}
               {/* The next lifecycle step is the primary action, and a step already taken links to its record instead (PRD §8.1). */}
-              {p.status === 'ACCEPTED' && p.agreements.length === 0 && <Link href={`/agreements?new=1&clientId=${p.client.id}&proposalId=${p.id}`} className={btnPrimary}><FilePlus2 size={16} aria-hidden="true" />Create agreement</Link>}
-              {p.status === 'ACCEPTED' && p.projects.length === 0 && <Link href={`/projects?new=1&clientId=${p.client.id}&proposalId=${p.id}${p.engagement ? `&engagementId=${p.engagement.id}` : ''}`} className={p.agreements.length > 0 ? btnPrimary : btnSecondary}>Start project</Link>}
+              {p.status === 'ACCEPTED' && p.agreements.length === 0 && (p.project
+                ? <Button variant="primary" disabled={draftAgreement.isPending} onClick={() => draftAgreement.mutate()}><FilePlus2 size={16} aria-hidden="true" />{draftAgreement.isPending ? 'Drafting…' : 'Create agreement'}</Button>
+                : <Link href={`/agreements?new=1&clientId=${p.client.id}&proposalId=${p.id}`} className={btnPrimary}><FilePlus2 size={16} aria-hidden="true" />Create agreement</Link>)}
+              {p.status === 'ACCEPTED' && p.projects.length === 0 && !p.project && <Link href={`/projects?new=1&clientId=${p.client.id}&proposalId=${p.id}${p.engagement ? `&engagementId=${p.engagement.id}` : ''}`} className={p.agreements.length > 0 ? btnPrimary : btnSecondary}>Start project</Link>}
               {latest.status === 'DRAFT' && <p className="text-[13px] text-muted">Finish the draft, then share it from the bar at the bottom of the page.</p>}
               {p.status !== 'ACCEPTED' && latest.status !== 'DRAFT' && <Button onClick={() => newVersion.mutate()} disabled={newVersion.isPending}>Start new version</Button>}
               <Button variant="ghost" onClick={() => duplicate.mutate()} disabled={duplicate.isPending}>{p.status === 'ACCEPTED' ? 'Duplicate as replacement' : 'Duplicate proposal'}</Button>
+              <Button variant="ghost" onClick={() => setSavingTemplate(true)}>Save as template</Button>
             </div>
             <LinkedRecords rows={[
-              ...(p.engagement ? [{ kind: 'Engagement', label: p.engagement.title, href: `/engagements/${p.engagement.id}` }] : []),
+              ...(p.engagement ? [{ kind: 'Lead', label: p.engagement.title, href: `/engagements/${p.engagement.id}` }] : []),
               ...p.agreements.map((a) => ({ kind: 'Agreement', label: a.number, href: `/agreements/${a.id}`, status: <AgreementBadge status={a.status} /> })),
               ...p.projects.map((x) => ({ kind: 'Project', label: x.name, href: `/projects/${x.id}`, status: <ProjectBadge status={x.status} /> })),
             ]} />
@@ -105,6 +116,7 @@ export default function ProposalPage() {
       </div>
       <CommentsPanel staff shared={p.versions.some((x) => x.status !== 'DRAFT')} queryKey={['staff-comments', 'proposal', id]}
         load={() => api<CommentItem[]>(`/proposals/${id}/comments`)} post={(body, visibility) => api(`/proposals/${id}/comments`, { body: { body, visibility } })} />
+      {savingTemplate && <SaveTemplateDialog proposalId={id} defaultName={p.title} onClose={() => setSavingTemplate(false)} />}
       {v && <DecisionDialog open={deciding} onClose={() => setDeciding(false)} proposalId={id} version={v} onDone={() => { setDeciding(false); refresh(); }} />}
     </>
   );
@@ -157,13 +169,14 @@ const pctToBps = (s: string) => Math.min(10000, Math.max(0, Math.round(Number(s 
 const bpsToPct = (b: number | null) => (b == null ? '' : String(b / 100));
 
 function DraftEditor({ proposalId, clientId, version: v, onChanged }: { proposalId: string; clientId: string; version: ProposalVersion; onChanged: () => void }) {
+  const profile = useQuery({ queryKey: ['workspace-profile'], queryFn: () => api<{ defaultTaxBps: number }>('/workspace/profile') });
   const qc = useQueryClient();
   const [pricingModel, setPricingModel] = useState(v.pricingModel);
   const [currency, setCurrency] = useState(v.currency);
   const [validUntil, setValidUntil] = useState(v.validUntil ? v.validUntil.slice(0, 10) : '');
   const [summary, setSummary] = useState(v.summary ?? '');
   const [sections, setSections] = useState(v.sections.map((s) => ({ kind: s.kind, title: s.title, body: s.body })));
-  const [lines, setLines] = useState<Line[]>(v.lineItems.map((l) => ({ description: l.description, quantity: l.quantity.replace(/\.?0+$/, '') || '0', unitLabel: l.unitLabel, unitRate: l.unitRate.decimal, discountPct: String(l.discountBps / 100), taxPct: String(l.taxBps / 100) })));
+  const [lines, setLines] = useState<Line[]>(v.lineItems.map((l) => ({ description: l.description, quantity: trimDecimal(l.quantity), unitLabel: l.unitLabel, unitRate: l.unitRate.decimal, discountPct: String(l.discountBps / 100), taxPct: String(l.taxBps / 100) })));
   const [terms, setTerms] = useState<Term[]>(v.paymentTerms.map((t) => ({ label: t.label, kind: t.kind, percent: bpsToPct(t.percentageBps), dueInDays: t.dueInDays == null ? '' : String(t.dueInDays) })));
   const [sharing, setSharing] = useState(false);
 
@@ -175,6 +188,7 @@ function DraftEditor({ proposalId, clientId, version: v, onChanged }: { proposal
   }), [pricingModel, currency, validUntil, summary, sections, lines, terms]);
   const [saved, setSaved] = useState(() => JSON.stringify(payload));
   const dirty = JSON.stringify(payload) !== saved;
+  useUnsavedChanges(dirty);
 
   // Preview totals with the same shared library the server uses; the server remains authoritative.
   const preview = useMemo(() => {
@@ -188,12 +202,24 @@ function DraftEditor({ proposalId, clientId, version: v, onChanged }: { proposal
   const pctSum = terms.length > 0 && terms.every((t) => t.percent !== '') ? terms.reduce((s, t) => s + pctToBps(t.percent), 0) : null;
 
   const save = useMutation({
-    mutationFn: () => api(`/proposals/${proposalId}/versions/${v.versionNumber}`, { method: 'PUT', body: payload }),
-    onSuccess: () => { setSaved(JSON.stringify(payload)); void qc.invalidateQueries({ queryKey: ['proposal', proposalId] }); },
+    mutationFn: (body: string) => api(`/proposals/${proposalId}/versions/${v.versionNumber}`, { method: 'PUT', body: JSON.parse(body) }),
+    onSuccess: (_, body) => { setSaved(body); void qc.invalidateQueries({ queryKey: ['proposal', proposalId] }); },
   });
+  const current = JSON.stringify(payload);
+  useAutosave(current, saved, save.mutate, { pending: save.isPending, enabled: !sharing && !blankIn(payload, AUTOSAVE_REQUIRED) });
+  // Nobody at the client can see proposals yet? Sharing invites the primary contact in the same step.
+  const portal = useQuery({ queryKey: ['client-portal', clientId], queryFn: () => api<{ contacts: { contactId: string; name: string; email: string | null; isPrimary: boolean; membership: { status: string } | null; invitation: { status: string } | null }[] }>(`/clients/${clientId}/portal`) });
+  const reachable = portal.data?.contacts.some((c) => c.membership?.status === 'ACTIVE' || c.invitation?.status === 'PENDING');
+  const toInvite = !reachable ? (portal.data?.contacts.find((c) => c.isPrimary && c.email) ?? portal.data?.contacts.find((c) => c.email)) : undefined;
   const share = useMutation({
-    mutationFn: async () => { await api(`/proposals/${proposalId}/versions/${v.versionNumber}`, { method: 'PUT', body: payload }); return api(`/proposals/${proposalId}/versions/${v.versionNumber}/share`, { method: 'POST' }); },
+    mutationFn: async () => {
+      await api(`/proposals/${proposalId}/versions/${v.versionNumber}`, { method: 'PUT', body: payload });
+      if (toInvite) await api(`/clients/${clientId}/portal/invitations`, { body: { contactId: toInvite.contactId, role: 'APPROVER' } });
+      return api(`/proposals/${proposalId}/versions/${v.versionNumber}/share`, { method: 'POST' });
+    },
     onSuccess: () => { setSharing(false); onChanged(); },
+    // An invitation sent before a refused share is not sent again on the retry.
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['client-portal', clientId] }); },
   });
 
   const move = (i: number, d: -1 | 1) => setSections((s) => { const j = i + d; if (j < 0 || j >= s.length) return s; const c = [...s]; [c[i], c[j]] = [c[j]!, c[i]!]; return c; });
@@ -204,7 +230,7 @@ function DraftEditor({ proposalId, clientId, version: v, onChanged }: { proposal
       <div className="flex flex-wrap items-center gap-2">
         <ProposalBadge status="DRAFT" />
         <span className="text-[13px] text-muted">Version {v.versionNumber} is a draft. It becomes locked when you share it.</span>
-        {dirty && <Badge tone="warn">Unsaved changes</Badge>}
+        <span className="ml-auto"><SaveState dirty={dirty} pending={save.isPending} failed={save.isError} onSave={() => save.mutate(current)} /></span>
       </div>
       {(unfinished.length > 0 || summaryUnfinished) && (
         <p role="status" className="rounded-control bg-warn-soft px-4 py-3 text-warn-ink">
@@ -236,7 +262,9 @@ function DraftEditor({ proposalId, clientId, version: v, onChanged }: { proposal
       <div><Button onClick={() => setSections((s) => [...s, { kind: 'CUSTOM', title: 'New section', body: '' }])}><Plus size={16} aria-hidden="true" />Add section</Button></div>
 
       <Card className="p-6" aria-labelledby="lines-h">
-        <h2 id="lines-h" className="mb-4 text-lg font-semibold">Pricing</h2>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><h2 id="lines-h" className="text-lg font-semibold">Pricing</h2>
+          <Link href={`/estimator?proposalId=${proposalId}`} className="inline-flex items-center gap-1.5 text-sm font-medium text-accent hover:underline"><Calculator size={15} aria-hidden="true" />{lines.length ? 'Re-price with the calculator' : 'Price with the calculator'}</Link></div>
+        {lines.length === 0 && <p className="mb-2 rounded-control bg-stat px-4 py-3 text-[13px] text-ink-2">No pricing yet. <Link href={`/estimator?proposalId=${proposalId}`} className="font-medium text-accent hover:underline">Use the price calculator</Link> to fill hours, rate and payment terms from researched estimates, or add lines yourself.</p>}
         <div className="flex flex-col gap-4">
           {lines.map((l, i) => (
             <fieldset key={i} className="grid grid-cols-[repeat(auto-fit,minmax(110px,1fr))] items-end gap-3 rounded-stat bg-stat p-4">
@@ -254,7 +282,7 @@ function DraftEditor({ proposalId, clientId, version: v, onChanged }: { proposal
             </fieldset>
           ))}
         </div>
-        <div className="mt-4"><Button onClick={() => setLines((a) => [...a, { description: '', quantity: '1', unitLabel: 'unit', unitRate: '0', discountPct: '0', taxPct: '18' }])}><Plus size={16} aria-hidden="true" />Add line</Button></div>
+        <div className="mt-4"><Button onClick={() => setLines((a) => [...a, { description: '', quantity: '1', unitLabel: 'unit', unitRate: '0', discountPct: '0', taxPct: String((profile.data?.defaultTaxBps ?? 0) / 100) }])}><Plus size={16} aria-hidden="true" />Add line</Button></div>
         <div className="ml-auto mt-5 flex w-[300px] max-w-full flex-col gap-2">
           {preview.ok ? (<>
             <Row k="Subtotal" v={formatMoney(preview.c.subtotal, { locale: 'en-IN' })} />
@@ -285,13 +313,12 @@ function DraftEditor({ proposalId, clientId, version: v, onChanged }: { proposal
 
       <ErrorNote error={save.error && !problems(save.error) ? save.error : null} />
       <div className="sticky bottom-4 flex flex-wrap items-center justify-end gap-2 rounded-card border border-line bg-card/95 p-3 shadow-[var(--cast-stock-lift)] backdrop-blur">
-        {save.isSuccess && !dirty && <span role="status" className="mr-auto text-sm text-ok-ink">Draft saved</span>}
-        <Button onClick={() => save.mutate()} disabled={save.isPending || !dirty}>{save.isPending ? 'Saving…' : 'Save draft'}</Button>
+
         <Button variant="primary" onClick={() => { share.reset(); setSharing(true); }}>Share with client…</Button>
       </div>
 
       <Dialog open={sharing} onClose={() => setSharing(false)} title={`Share version ${v.versionNumber}`}
-        footer={<><Button onClick={() => setSharing(false)}>Cancel</Button><Button variant="primary" onClick={() => share.mutate()} disabled={share.isPending}>{share.isPending ? 'Sharing…' : 'Share and lock'}</Button></>}>
+        footer={<><Button onClick={() => setSharing(false)}>Cancel</Button><Button variant="primary" onClick={() => share.mutate()} disabled={share.isPending}>{share.isPending ? 'Sharing…' : toInvite ? `Invite ${toInvite.name.split(' ')[0]} and share` : 'Share and lock'}</Button></>}>
         <p className="text-ink-2">Sharing saves this draft and <strong>locks it permanently</strong>. Anything you change afterwards becomes a new version, so the client’s decision always refers to exactly what they saw.</p>
         <div className="mt-4"><WhoSees clientId={clientId} what="this proposal" /></div>
         {problems(share.error) && <ul role="alert" className="mt-4 list-disc rounded-control bg-danger-soft py-2 pl-8 pr-3 text-sm text-danger">{problems(share.error)!.map((x) => <li key={x}>{x}</li>)}</ul>}
@@ -325,6 +352,24 @@ function DecisionDialog({ open, onClose, proposalId, version, onDone }: { open: 
         <Field label={decision === 'CHANGES_REQUESTED' ? 'What changes were requested?' : 'Note / evidence (optional)'} hint="E.g. who confirmed it and where.">{(id, d) => <Textarea id={id} aria-describedby={d} required={decision === 'CHANGES_REQUESTED'} value={note} onChange={(e) => setNote(e.target.value)} />}</Field>
         <ErrorNote error={m.error} />
       </form>
+    </Dialog>
+  );
+}
+
+/** Keep this proposal's sections, pricing and payment terms as a template for the next client. */
+function SaveTemplateDialog({ proposalId, defaultName, onClose }: { proposalId: string; defaultName: string; onClose: () => void }) {
+  const qc = useQueryClient();
+  const [name, setName] = useState(defaultName);
+  const m = useMutation({ mutationFn: () => api('/templates/from-proposal', { body: { proposalId, name: name.trim() } }), onSuccess: () => { void qc.invalidateQueries({ queryKey: ['templates'] }); } });
+  return (
+    <Dialog open onClose={onClose} title="Save as template"
+      footer={m.isSuccess ? <Button variant="primary" onClick={onClose}>Done</Button> : <><Button onClick={onClose}>Cancel</Button><Button variant="primary" type="submit" form="save-tpl" disabled={!name.trim() || m.isPending}>{m.isPending ? 'Saving…' : 'Save template'}</Button></>}>
+      {m.isSuccess ? <p role="status" className="text-ink-2">Saved. Choose <strong>{name}</strong> under “Start from template” when you write the next proposal.</p> : (
+        <form id="save-tpl" className="grid gap-3" onSubmit={(e) => { e.preventDefault(); if (!m.isPending) m.mutate(); }}>
+          <Field label="Template name">{(fid) => <Input id={fid} required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />}</Field>
+          <p className="text-[13px] text-muted">Sections, pricing lines and payment terms are saved. The client’s name becomes a placeholder, filled in for the next client.</p>
+          <ErrorNote error={m.error} />
+        </form>)}
     </Dialog>
   );
 }

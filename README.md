@@ -161,3 +161,7 @@ a real malware scanner and an S3 storage adapter (all listed in `docs/security.m
 ## Open product decisions
 Carried over from PRD §20 — notably e-signature provider, email provider, GST/TDS invoice rules and invoice
 numbering scope (financial-year numbering is the current default, configurable in `workspace_settings`).
+
+## Deploying
+
+Vercel for the web app, a container for the API, Neon or RDS for Postgres, R2 or S3 for files: see [docs/deploy.md](docs/deploy.md).

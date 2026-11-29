@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { add, compare, formatMoney, min, money, parseMoney, sub, toDecimalString, zero, type Money } from '@freelanceos/shared';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Button, Dialog, ErrorNote, Field, Input, Select, Textarea } from '@/components/ui';
 import { api, ApiError, Client, InvoiceSummary, Paged, PaymentSummary } from '@/lib/api';
 import { useMe } from '@/lib/auth';
@@ -64,6 +64,16 @@ export function RecordPaymentDialog({ open, onClose, defaultClientId, defaultInv
     if (touched || !r || !a) return;
     setCash({ ...cash, [r.inv.id]: a.amountMinor > 0n ? toDecimalString(min(a, r.left)) : '' });
   };
+
+  // Opened from an invoice, the usual case is "they paid it in full": start with exactly what it still owes, in its currency.
+  const target = open_.data?.items.find((i) => i.id === defaultInvoiceId);
+  useEffect(() => {
+    if (!open || !target || f.amount || touched) return;
+    const owed = money(BigInt(target.balance.outstanding.amountMinor), target.currency);
+    if (owed.amountMinor <= 0n) return;
+    setF((x) => ({ ...x, currency: target.currency, amount: toDecimalString(owed) }));
+    setCash({ [target.id]: toDecimalString(owed) });
+  }, [open, target?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const m = useMutation({
     mutationFn: () => api<PaymentSummary>('/payments', {

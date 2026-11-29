@@ -23,7 +23,7 @@ export class AuthController {
       httpOnly: true,
       sameSite: 'strict',
       secure: this.env.nodeEnv === 'production',
-      path: '/auth',
+      path: `${this.env.cookiePathPrefix}/auth`,
       expires: s.refreshExpiresAt,
     });
   }
@@ -62,7 +62,7 @@ export class AuthController {
   @HttpCode(204) @Post('logout')
   async logout(@Auth() a: AuthContext, @Res({ passthrough: true }) res: Response) {
     await this.auth.logout(a.sessionId);
-    res.clearCookie(REFRESH_COOKIE, { path: '/auth' });
+    res.clearCookie(REFRESH_COOKIE, { path: `${this.env.cookiePathPrefix}/auth` });
   }
 
   @Get('me')

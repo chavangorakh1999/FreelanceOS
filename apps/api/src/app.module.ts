@@ -1,3 +1,6 @@
+import { AccountModule } from './account/account.module';
+import { GatewayModule } from './gateway/gateway.module';
+import { ExpensesModule } from './expenses/expenses.controller';
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
@@ -23,6 +26,7 @@ import { AppConfigModule } from './config/config.module';
 import { DashboardController } from './dashboard/dashboard.controller';
 import { EngagementsModule } from './engagements/engagements.module';
 import { HealthController } from './health.controller';
+import { JobsController } from './jobs.controller';
 import { PrismaModule } from './prisma/prisma.module';
 import { DocumentsModule } from './documents/documents.module';
 import { ProposalsModule } from './proposals/proposals.module';
@@ -33,6 +37,8 @@ import { TemplatesModule } from './templates/templates.module';
   imports: [
     AppConfigModule,
     PrismaModule,
+    AccountModule,
+    GatewayModule, ExpensesModule,
     ThrottlerModule.forRoot({
       throttlers: [{ ttl: 60_000, limit: 300 }],
       // Only honoured under NODE_ENV=test so it can never weaken a deployed instance.
@@ -60,7 +66,7 @@ import { TemplatesModule } from './templates/templates.module';
     CalendarModule,
     PrivacyModule,
   ],
-  controllers: [HealthController, DashboardController],
+  controllers: [HealthController, DashboardController, JobsController],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: AuthGuard },

@@ -1,5 +1,7 @@
 'use client';
 
+import { blankIn, useAutosave, useUnsavedChanges } from '@/lib/unsaved';
+import { SaveState } from '@/components/save-state';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { hasPlaceholder } from '@freelanceos/shared';
 import { Plus, Trash2 } from 'lucide-react';
@@ -9,6 +11,9 @@ import { LockedBadge, ScopeBadge } from '@/components/status';
 import { Badge, Button, Card, Dialog, ErrorNote, Field, Input, Select, Spinner, Textarea } from '@/components/ui';
 import { api, ApiError, ScopeDiff, ScopeItem, ScopeKind, ScopeOverview, ScopeVersionFull } from '@/lib/api';
 import { fmtDate, fmtDateTime } from '@/lib/format';
+
+/** Fields the server requires: autosave waits while any is blank. */
+const AUTOSAVE_REQUIRED = ['title'];
 
 const KINDS: [ScopeKind, string, string][] = [
   ['REQUIREMENT', 'Requirements', 'Requirement'], ['FEATURE', 'Features', 'Feature'], ['DELIVERABLE', 'Deliverables', 'Deliverable'],
@@ -145,10 +150,13 @@ function Editor({ projectId, version: v, onChanged }: { projectId: string; versi
   const payload = { summary: summary || undefined, items };
   const [saved, setSaved] = useState(() => JSON.stringify(payload));
   const dirty = JSON.stringify(payload) !== saved;
+  useUnsavedChanges(dirty);
   const [submitting, setSubmitting] = useState(false);
   const unfinished = items.filter((i) => hasPlaceholder(i.description)).length;
 
-  const save = useMutation({ mutationFn: () => api(`/projects/${projectId}/scope/versions/${v.versionNumber}`, { method: 'PUT', body: payload }), onSuccess: () => { setSaved(JSON.stringify(payload)); onChanged(); } });
+  const save = useMutation({ mutationFn: (body: string) => api(`/projects/${projectId}/scope/versions/${v.versionNumber}`, { method: 'PUT', body: JSON.parse(body) }), onSuccess: (_, body) => { setSaved(body); onChanged(); } });
+  const current = JSON.stringify(payload);
+  useAutosave(current, saved, save.mutate, { pending: save.isPending, enabled: !submitting && !blankIn(payload, AUTOSAVE_REQUIRED) });
   const submit = useMutation({
     mutationFn: async () => { await api(`/projects/${projectId}/scope/versions/${v.versionNumber}`, { method: 'PUT', body: payload }); return api(`/projects/${projectId}/scope/versions/${v.versionNumber}/submit`, { method: 'POST' }); },
     onSuccess: () => { setSubmitting(false); onChanged(); },
@@ -157,7 +165,7 @@ function Editor({ projectId, version: v, onChanged }: { projectId: string; versi
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2"><ScopeBadge status="DRAFT" /><span className="text-[13px] text-muted">Version {v.versionNumber} is a draft. It freezes when you submit it for review.</span>{dirty && <Badge tone="warn">Unsaved changes</Badge>}</div>
+      <div className="flex flex-wrap items-center gap-2"><ScopeBadge status="DRAFT" /><span className="text-[13px] text-muted">Version {v.versionNumber} is a draft. It freezes when you submit it for review.</span><span className="ml-auto"><SaveState dirty={dirty} pending={save.isPending} failed={save.isError} onSave={() => save.mutate(current)} /></span></div>
       {unfinished > 0 && <p role="status" className="rounded-control bg-warn-soft px-4 py-3 text-warn-ink">Template guidance in [square brackets] remains in {unfinished} {unfinished === 1 ? 'item' : 'items'}. Replace it before submitting.</p>}
       <Card className="p-6"><Field label="Summary (optional)">{(id) => <Textarea id={id} rows={2} value={summary} onChange={(e) => setSummary(e.target.value)} />}</Field></Card>
 
@@ -175,8 +183,7 @@ function Editor({ projectId, version: v, onChanged }: { projectId: string; versi
 
       <ErrorNote error={save.error && !problems(save.error) ? save.error : null} />
       <div className="sticky bottom-4 flex flex-wrap items-center justify-end gap-2 rounded-card border border-line bg-card/95 p-3 shadow-[var(--cast-stock-lift)] backdrop-blur">
-        {save.isSuccess && !dirty && <span role="status" className="mr-auto text-sm text-ok-ink">Draft saved</span>}
-        <Button onClick={() => save.mutate()} disabled={save.isPending || !dirty}>{save.isPending ? 'Saving…' : 'Save draft'}</Button>
+
         <Button variant="primary" onClick={() => { submit.reset(); setSubmitting(true); }}>Submit for review…</Button>
       </div>
       <Dialog open={submitting} onClose={() => setSubmitting(false)} title={`Submit version ${v.versionNumber} for review`}

@@ -61,11 +61,16 @@ const psql = sharedPsql;
   await owner.reload(); await owner.getByText(/Priya Menon/).first().waitFor(); ok('the owner sees the client download in the access history');
 
   // calendar
-  await owner.goto(`${WEB}/calendar`); await owner.getByRole('link', { name: /^Design/ }).first().waitFor();
+  // The seeded Design milestone is due in 10 days, which late in a month falls in the next one: open its month.
+  const designMonth = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 7);
+  await owner.goto(`${WEB}/calendar?month=${designMonth}`); await owner.getByRole('link', { name: /^Design/ }).first().waitFor();
   await owner.screenshot({ path: `${out}/calendar-month.png` }); ok('month view shows the Design milestone');
   await owner.getByLabel('Milestones').uncheck(); await owner.getByRole('link', { name: /^Design/ }).first().waitFor({ state: 'detached' }); ok('type filter hides milestones');
   await owner.getByLabel('Milestones').check();
-  await owner.getByRole('button', { name: 'Agenda' }).click(); await owner.waitForURL(/view=agenda/); await owner.getByText(/INV\/26-27\/\d+ due/).first().waitFor();
+  await owner.getByRole('button', { name: 'Agenda' }).click(); await owner.waitForURL(/view=agenda/);
+  // Seeded invoices fall due 15 days after today, which late in a month is next month.
+  const due = owner.getByText(/INV\/\d{2}-\d{2}\/\d+ due/).first();
+  if (!(await due.waitFor({ timeout: 5000 }).then(() => true, () => false))) { await owner.getByRole('button', { name: 'Next month' }).click(); await due.waitFor(); }
   await owner.screenshot({ path: `${out}/calendar-agenda.png`, fullPage: true }); ok('agenda view lists invoice due dates; the view is kept in the URL');
   const [ics] = await Promise.all([owner.waitForEvent('download'), owner.getByRole('button', { name: 'Export .ics' }).click()]);
   const text = fs.readFileSync(await ics.path(), 'utf8'); if (!text.startsWith('BEGIN:VCALENDAR') || !text.includes('SUMMARY:Design')) throw new Error('bad ics');

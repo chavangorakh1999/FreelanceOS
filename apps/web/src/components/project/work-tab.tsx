@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { MilestoneBadge } from '@/components/status';
 import { Badge, Button, Card, Dialog, Drawer, EmptyState, ErrorNote, Field, Input, ProgressBar, Select, Spinner, Textarea } from '@/components/ui';
+import { parseAssignee, type Person } from '@/lib/tasks';
 import { api, Milestone, MilestoneStatus, ProjectPeople, Task, TaskStatus } from '@/lib/api';
 import { fmtDate } from '@/lib/format';
 
@@ -173,19 +174,26 @@ function Column({ status, tasks, all, closed, msName, projectId, defaults, onOpe
   );
 }
 
-/** Type a title, press Enter, type the next. No dialog, no required fields beyond the title. */
+/** Type a title, press Enter, type the next. No dialog, no required fields beyond the title; "@name" assigns it. */
 function QuickAdd({ projectId, defaults, onCreated, big }: { projectId: string; defaults: Record<string, unknown>; onCreated: () => void; big?: boolean }) {
   const [title, setTitle] = useState('');
   const [active, setActive] = useState(!!big);
   const ref = useRef<HTMLInputElement>(null);
-  const add = useMutation({ mutationFn: (t: string) => api<Task>(`/projects/${projectId}/tasks`, { body: { title: t, ...defaults } }), onSuccess: () => { setTitle(''); onCreated(); setTimeout(() => ref.current?.focus(), 0); } });
+  const people = useQuery({ queryKey: ['people', projectId], queryFn: () => api<ProjectPeople>(`/projects/${projectId}/people`) });
+  const everyone: Person[] = [...(people.data?.team ?? []).map((p) => ({ id: p.id, name: p.name, kind: 'TEAM' as const })), ...(people.data?.client ?? []).map((p) => ({ id: p.id, name: p.name, kind: 'CLIENT' as const }))];
+  const parsed = parseAssignee(title, everyone);
+  const add = useMutation({
+    mutationFn: ({ t, who }: { t: string; who: Person | null }) => api<Task>(`/projects/${projectId}/tasks`, { body: { title: t, ...defaults, ...(who ? (who.kind === 'TEAM' ? { assigneeUserId: who.id } : { assigneeContactId: who.id }) : {}) } }),
+    onSuccess: () => { setTitle(''); onCreated(); setTimeout(() => ref.current?.focus(), 0); },
+  });
   if (!active) return <button type="button" onClick={() => { setActive(true); setTimeout(() => ref.current?.focus(), 0); }} className="flex h-9 items-center gap-1.5 rounded-control px-2 text-left text-sm text-muted hover:bg-paper-3 hover:text-ink"><Plus size={15} aria-hidden="true" />Add task</button>;
   return (
-    <form className={big ? 'flex items-center gap-2 border-b border-line px-4 py-2.5' : 'flex flex-col gap-1'} onSubmit={(e) => { e.preventDefault(); const t = title.trim(); if (t && !add.isPending) add.mutate(t); }}>
+    <form className={big ? 'flex flex-wrap items-center gap-2 border-b border-line px-4 py-2.5' : 'flex flex-col gap-1'} onSubmit={(e) => { e.preventDefault(); if (parsed.title && !add.isPending) add.mutate({ t: parsed.title, who: parsed.who }); }}>
       {big && <Plus size={16} aria-hidden="true" className="text-muted" />}
-      <Input ref={ref} aria-label="New task title" placeholder={big ? 'Add a task and press Enter' : 'Title, then Enter'} value={title} maxLength={300}
+      <Input ref={ref} aria-label="New task title" placeholder={big ? 'Add a task and press Enter. @name assigns it' : 'Title, @name, then Enter'} value={title} maxLength={300}
         onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape' && !big) { setTitle(''); setActive(false); } }} onBlur={() => { if (!title.trim() && !big) setActive(false); }}
-        className={big ? 'h-9 border-transparent bg-transparent px-1 shadow-none focus:border-line-strong' : 'h-9 text-sm'} />
+        className={big ? 'h-9 min-w-0 flex-1 border-transparent bg-transparent px-1 shadow-none focus:border-line-strong' : 'h-9 text-sm'} />
+      {parsed.who && <span aria-live="polite" className="text-[12px] text-muted">Assigns to {parsed.who.name}{parsed.who.kind === 'CLIENT' ? ' (client)' : ''}</span>}
       {add.error ? <span role="alert" className="text-[12px] text-danger">{(add.error as Error).message}</span> : null}
     </form>
   );

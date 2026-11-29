@@ -1,5 +1,8 @@
 'use client';
 
+import type { Profile } from '@/components/business-profile';
+import { blankIn, useAutosave, useUnsavedChanges } from '@/lib/unsaved';
+import { SaveState } from '@/components/save-state';
 import { WhoSees } from '@/components/who-sees';
 import { Crumbs } from '@/components/crumbs';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -11,8 +14,11 @@ import { useMemo, useState } from 'react';
 import { RecordPaymentDialog } from '@/components/finance/record-payment';
 import { InvoiceBadge } from '@/components/status';
 import { Badge, Button, Card, Dialog, ErrorNote, Field, Input, PageHeader, Select, Spinner, Stat, Table, Td, Textarea, Th } from '@/components/ui';
-import { api, ApiError, AuditEvent, downloadFile, InvoiceDetail } from '@/lib/api';
-import { describeAction, fmtDate, fmtDateTime, fmtMoney } from '@/lib/format';
+import { api, ApiError, AuditEvent, downloadFile, InvoiceDetail, unlessNotFound } from '@/lib/api';
+import { describeAction, fmtDate, fmtDateTime, fmtMoney, trimDecimal } from '@/lib/format';
+
+/** Fields the server requires: autosave waits while any is blank. */
+const AUTOSAVE_REQUIRED = ['description'];
 
 const label = (s: string) => s.charAt(0) + s.slice(1).toLowerCase().replace(/_/g, ' ');
 const problems = (e: unknown): string[] | null => (e instanceof ApiError && Array.isArray(e.details) ? (e.details as string[]) : null);
@@ -27,11 +33,12 @@ export default function InvoicePage() {
   const activity = useQuery({ queryKey: ['invoice', id, 'activity'], queryFn: () => api<{ items: AuditEvent[] }>('/activity', { query: { targetType: 'invoice', targetId: id, limit: 30 } }), enabled: q.data?.stored !== 'DRAFT' });
   const [dialog, setDialog] = useState<null | 'issue' | 'void' | 'credit' | 'pay' | 'share'>(null);
   const [pdfError, setPdfError] = useState<unknown>(null);
+  const profile = useQuery({ queryKey: ['workspace-profile'], queryFn: () => api<Profile>('/workspace/profile') });
   const refresh = () => { for (const k of ['invoice', 'invoices', 'payments', 'finance', 'dashboard']) void qc.invalidateQueries({ queryKey: [k] }); setDialog(null); };
   const share = useMutation({ mutationFn: () => api(`/invoices/${id}/share`, { method: 'POST' }), onSuccess: refresh });
 
   if (q.isLoading) return <Spinner />;
-  if (q.error || !q.data) return <><PageHeader title="Invoice not found" /><ErrorNote error={q.error} /><Link href="/finance?tab=invoices" className="text-accent hover:underline">Back to invoices</Link></>;
+  if (q.error || !q.data) return <><PageHeader title="Invoice not found" subtitle="It may have been removed, or the link is incomplete." /><ErrorNote error={unlessNotFound(q.error)} /><Link href="/finance?tab=invoices" className="text-accent hover:underline">Back to invoices</Link></>;
   const inv = q.data;
   const draft = inv.stored === 'DRAFT';
   const open = inv.stored === 'ISSUED' && BigInt(inv.balance.outstanding.amountMinor) > 0n;
@@ -40,7 +47,7 @@ export default function InvoicePage() {
   return (
     <>
       <title>{`${inv.number ?? 'Draft invoice'}, FreelanceOS`}</title>
-      <Crumbs items={[{ label: 'Finance', href: '/finance' }, { label: 'Invoices', href: '/finance?tab=invoices' }, { label: inv.number ?? 'Draft invoice' }]} />
+      <Crumbs items={inv.project ? [{ label: 'Projects', href: '/projects' }, { label: inv.project.name, href: `/projects/${inv.project.id}?tab=invoices` }, { label: inv.number ?? 'Draft invoice' }] : [{ label: 'Finance', href: '/finance' }, { label: 'Invoices', href: '/finance?tab=invoices' }, { label: inv.number ?? 'Draft invoice' }]} />
       <PageHeader title={inv.number ?? 'Draft invoice'}
         subtitle={<>{inv.client.name}{inv.project && <>, <Link href={`/projects/${inv.project.id}`} className="hover:underline">{inv.project.name}</Link></>}{inv.milestone && <>, {inv.milestone.name}</>}{inv.changeRequest && <>, <Link href={`/change-requests/${inv.changeRequest.id}`} className="hover:underline">{inv.changeRequest.number}</Link></>}</>}
         actions={<div className="flex flex-wrap items-center gap-2">
@@ -55,6 +62,8 @@ export default function InvoicePage() {
       <ErrorNote error={pdfError ?? share.error} />
       {inv.stored === 'VOID' && <p className="rounded-control bg-stat px-4 py-3 text-ink-2">Voided{inv.voidReason ? `: ${inv.voidReason}` : ''}. The number {inv.number} is kept and will not be reused.</p>}
 
+      {draft && profile.data && !profile.data.complete && (
+        <p role="status" className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn-ink">Your business profile is incomplete, so this invoice would go out without your address, tax ID or how to pay. <Link href="/settings" className="font-medium underline">Complete it in Settings</Link> before issuing.</p>)}
       {draft ? <DraftEditor key={inv.id} invoice={inv} onSaved={refresh} onIssue={() => setDialog('issue')} onDeleted={() => router.replace('/finance?tab=invoices')} /> : (
         <>
           <section aria-label="Balance" className="grid grid-cols-[repeat(auto-fit,minmax(210px,1fr))] gap-4">
@@ -137,7 +146,7 @@ export default function InvoicePage() {
         </>
       )}
 
-      <IssueDialog open={dialog === 'issue'} id={id} terms={inv.paymentTermsDays} onClose={() => setDialog(null)} onDone={refresh} />
+      <IssueDialog open={dialog === 'issue'} id={id} terms={inv.paymentTermsDays} clientId={inv.client.id} projectId={inv.project?.id} onClose={() => setDialog(null)} onDone={refresh} />
       <CreditDialog open={dialog === 'credit'} id={id} inv={inv} onClose={() => setDialog(null)} onDone={refresh} />
       <Dialog open={dialog === 'share'} onClose={() => setDialog(null)} title={`Share ${inv.number} with ${inv.client.name}`}
         footer={<><Button onClick={() => setDialog(null)}>Cancel</Button><Button variant="primary" onClick={() => share.mutate()} disabled={share.isPending}>{share.isPending ? 'Sharing…' : 'Share'}</Button></>}>
@@ -160,10 +169,11 @@ function DraftEditor({ invoice: inv, onSaved, onIssue, onDeleted }: { invoice: I
   const [currency] = useState(inv.currency);
   const [terms, setTerms] = useState(String(inv.paymentTermsDays));
   const [notes, setNotes] = useState(inv.notes ?? '');
-  const [lines, setLines] = useState<Line[]>(inv.lines.map((l) => ({ description: l.description, quantity: l.quantity.replace(/\.?0+$/, '') || '0', unitLabel: l.unitLabel, unitRate: l.unitRate.decimal, discountPct: String(l.discountBps / 100), taxPct: String(l.taxBps / 100) })));
+  const [lines, setLines] = useState<Line[]>(inv.lines.map((l) => ({ description: l.description, quantity: trimDecimal(l.quantity), unitLabel: l.unitLabel, unitRate: l.unitRate.decimal, discountPct: String(l.discountBps / 100), taxPct: String(l.taxBps / 100) })));
   const payload = useMemo(() => ({ currency, paymentTermsDays: Number(terms || '0'), notes: notes || undefined, lines: lines.map((l) => ({ description: l.description, quantity: l.quantity || '0', unitLabel: l.unitLabel || undefined, unitRate: l.unitRate || '0', discountBps: pctToBps(l.discountPct), taxBps: pctToBps(l.taxPct) })) }), [currency, terms, notes, lines]);
   const [saved, setSaved] = useState(() => JSON.stringify(payload));
   const dirty = JSON.stringify(payload) !== saved;
+  useUnsavedChanges(dirty);
   const [deleting, setDeleting] = useState(false);
 
   const preview = useMemo(() => {
@@ -171,13 +181,15 @@ function DraftEditor({ invoice: inv, onSaved, onIssue, onDeleted }: { invoice: I
     catch (e) { return { ok: false as const, message: (e as Error).message }; }
   }, [payload, currency]);
 
-  const save = useMutation({ mutationFn: () => api(`/invoices/${inv.id}`, { method: 'PUT', body: payload }), onSuccess: () => { setSaved(JSON.stringify(payload)); onSaved(); } });
+  const save = useMutation({ mutationFn: (body: string) => api(`/invoices/${inv.id}`, { method: 'PUT', body: JSON.parse(body) }), onSuccess: (_, body) => { setSaved(body); onSaved(); } });
+  const current = JSON.stringify(payload);
+  useAutosave(current, saved, save.mutate, { pending: save.isPending, enabled: !blankIn(payload, AUTOSAVE_REQUIRED) });
   const del = useMutation({ mutationFn: () => api(`/invoices/${inv.id}`, { method: 'DELETE' }), onSuccess: onDeleted });
   const upd = (i: number, patch: Partial<Line>) => setLines((a) => a.map((x, k) => (k === i ? { ...x, ...patch } : x)));
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2"><span className="text-[13px] text-muted">This is a draft. It gets its number and becomes locked when you issue it.</span>{dirty && <Badge tone="warn">Unsaved changes</Badge>}</div>
+      <div className="flex flex-wrap items-center gap-2"><span className="text-[13px] text-muted">This is a draft. It gets its number and becomes locked when you issue it.</span><span className="ml-auto"><SaveState dirty={dirty} pending={save.isPending} failed={save.isError} onSave={() => save.mutate(current)} /></span></div>
       <Card className="p-6" aria-labelledby="lines-h">
         <h2 id="lines-h" className="mb-4 text-lg font-semibold">Lines</h2>
         <div className="flex flex-col gap-4">
@@ -212,9 +224,7 @@ function DraftEditor({ invoice: inv, onSaved, onIssue, onDeleted }: { invoice: I
       <ErrorNote error={save.error ?? del.error} />
       <div className="sticky bottom-4 flex flex-wrap items-center justify-end gap-2 rounded-card border border-line bg-card/95 p-3 shadow-[var(--cast-stock-lift)] backdrop-blur">
         <Button variant="ghost" className="mr-auto" onClick={() => setDeleting(true)}>Delete draft</Button>
-        {save.isSuccess && !dirty && <span role="status" className="text-sm text-ok-ink">Draft saved</span>}
-        <Button onClick={() => save.mutate()} disabled={save.isPending || !dirty}>{save.isPending ? 'Saving…' : 'Save draft'}</Button>
-        <Button variant="primary" onClick={() => (dirty ? save.mutate(undefined, { onSuccess: onIssue }) : onIssue())} disabled={save.isPending}>Issue invoice…</Button>
+        <Button variant="primary" onClick={() => (dirty ? save.mutate(current, { onSuccess: onIssue }) : onIssue())} disabled={save.isPending}>Issue invoice…</Button>
       </div>
       <Dialog open={deleting} onClose={() => setDeleting(false)} title="Delete this draft?" footer={<><Button onClick={() => setDeleting(false)}>Keep it</Button><Button variant="primary" onClick={() => del.mutate()} disabled={del.isPending}>Delete draft</Button></>}>
         <p className="text-ink-2">Drafts have no number and no financial effect, so they can be deleted. Issued invoices never can.</p>
@@ -225,13 +235,21 @@ function DraftEditor({ invoice: inv, onSaved, onIssue, onDeleted }: { invoice: I
 
 // ───────────────────────── dialogs ─────────────────────────
 
-function IssueDialog({ open, id, terms, onClose, onDone }: { open: boolean; id: string; terms: number; onClose: () => void; onDone: () => void }) {
+/** Issuing and sending are one act for most invoices: "Issue and send" does both; "Issue only" keeps it private for now. */
+function IssueDialog({ open, id, terms, clientId, projectId, onClose, onDone }: { open: boolean; id: string; terms: number; clientId: string; projectId?: string; onClose: () => void; onDone: () => void }) {
   const [issueDate, setIssueDate] = useState('');
-  const m = useMutation({ mutationFn: () => api(`/invoices/${id}/issue`, { body: { issueDate: issueDate || undefined } }), onSuccess: onDone });
+  const m = useMutation({
+    mutationFn: async (send: boolean) => {
+      await api(`/invoices/${id}/issue`, { body: { issueDate: issueDate || undefined } });
+      if (send) await api(`/invoices/${id}/share`, { method: 'POST' });
+    },
+    onSuccess: onDone,
+  });
   return (
-    <Dialog open={open} onClose={onClose} title="Issue invoice" footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" onClick={() => m.mutate()} disabled={m.isPending}>{m.isPending ? 'Issuing…' : 'Issue and lock'}</Button></>}>
+    <Dialog open={open} onClose={onClose} title="Issue invoice" footer={<><Button onClick={onClose}>Cancel</Button><Button onClick={() => m.mutate(false)} disabled={m.isPending}>Issue only</Button><Button variant="primary" onClick={() => m.mutate(true)} disabled={m.isPending}>{m.isPending ? 'Issuing…' : 'Issue and send to client'}</Button></>}>
       <p className="mb-4 text-ink-2">Issuing <strong>assigns the next invoice number</strong> and <strong>locks the invoice</strong>. Later corrections need a credit note. Due date is {terms} days after the issue date.</p>
       <Field label="Issue date (optional)" hint="Defaults to today. Invoices are numbered in date order, so it can’t be earlier than your latest issued invoice.">{(i, d) => <Input id={i} aria-describedby={d} type="date" max={new Date().toLocaleDateString('en-CA')} value={issueDate} onChange={(e) => setIssueDate(e.target.value)} />}</Field>
+      <div className="mt-4"><WhoSees clientId={clientId} projectIds={projectId ? [projectId] : []} what="the invoice once sent" /></div>
       {problems(m.error) && <ul role="alert" className="mt-4 list-disc rounded-control bg-danger-soft py-2 pl-8 pr-3 text-sm text-danger">{problems(m.error)!.map((x) => <li key={x}>{x}</li>)}</ul>}
       <div className="mt-3"><ErrorNote error={m.error && !problems(m.error) ? m.error : null} /></div>
     </Dialog>

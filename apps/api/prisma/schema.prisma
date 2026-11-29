@@ -36,31 +36,46 @@ model User {
 
   memberships             WorkspaceMembership[]
   sessions                UserSession[]
+  passwordResets          PasswordResetToken[]
   notifications           Notification[]
   notificationPreferences NotificationPreference[]
   comments                Comment[]
+
+  timeEntries TimeEntry[]
+
+  expenses Expense[]
 
   @@map("users")
 }
 
 model Workspace {
-  id              String   @id @default(uuid()) @db.Uuid
-  name            String
-  legalName       String?
-  email           String?
-  phone           String?
-  addressLine1    String?
-  addressLine2    String?
-  city            String?
-  region          String?
-  postalCode      String?
-  country         String?  @db.Char(2) // ISO 3166-1 alpha-2
-  taxIdentifier   String? // e.g. GSTIN; not assumed to be Indian
-  defaultCurrency String   @default("INR") @db.Char(3)
-  timezone        String   @default("Asia/Kolkata")
-  locale          String   @default("en-IN")
-  createdAt       DateTime @default(now()) @db.Timestamptz
-  updatedAt       DateTime @updatedAt @db.Timestamptz
+  id                  String    @id @default(uuid()) @db.Uuid
+  name                String
+  legalName           String?
+  email               String?
+  phone               String?
+  addressLine1        String?
+  addressLine2        String?
+  city                String?
+  region              String?
+  postalCode          String?
+  country             String?   @db.Char(2) // ISO 3166-1 alpha-2
+  taxIdentifier       String? // e.g. GSTIN; not assumed to be Indian
+  /// How clients pay: bank account, UPI ID, payment link. Printed on every invoice.
+  paymentInstructions String?
+  /// UPI ID (e.g. name@bank): invoices in INR show a QR code and a pay link for any UPI app.
+  upiId               String?
+  /// A payment page (Razorpay, Stripe, PayPal...). {amount}, {currency} and {invoice} are filled in per invoice.
+  paymentLinkTemplate String?
+  /// The business logo, stored privately like documents; printed on PDFs and shown in the client portal.
+  logoStorageKey      String?
+  logoMimeType        String?
+  logoUpdatedAt       DateTime? @db.Timestamptz
+  defaultCurrency     String    @default("INR") @db.Char(3)
+  timezone            String    @default("Asia/Kolkata")
+  locale              String    @default("en-IN")
+  createdAt           DateTime  @default(now()) @db.Timestamptz
+  updatedAt           DateTime  @updatedAt @db.Timestamptz
 
   memberships     WorkspaceMembership[]
   settings        WorkspaceSettings?
@@ -75,6 +90,7 @@ model Workspace {
   projects        Project[]
   invoices        Invoice[]
   payments        Payment[]
+  expenses        Expense[]
 
   @@map("workspaces")
 }
@@ -511,6 +527,10 @@ model Proposal {
   workspaceId       String         @db.Uuid
   clientId          String         @db.Uuid
   engagementId      String?        @db.Uuid
+  /**
+   * The project this proposal was written in. Optional for proposals made before projects held their proposals.
+   */
+  projectId         String?        @db.Uuid
   number            String
   title             String
   status            ProposalStatus @default(DRAFT)
@@ -527,12 +547,14 @@ model Proposal {
   acceptedVersion ProposalVersion?   @relation("AcceptedVersion", fields: [acceptedVersionId], references: [id], onDelete: Restrict)
   decisions       ProposalDecision[]
   agreements      Agreement[]
-  projects        Project[]
+  projects        Project[]          @relation("ProjectSourceProposal")
+  project         Project?           @relation("ProjectProposals", fields: [projectId], references: [id], onDelete: Restrict)
   comments        Comment[]
 
   @@unique([workspaceId, number])
   @@index([workspaceId, clientId])
   @@index([workspaceId, status])
+  @@index([projectId])
   @@map("proposals")
 }
 
@@ -708,6 +730,7 @@ model Agreement {
   workspaceId       String          @db.Uuid
   clientId          String          @db.Uuid
   engagementId      String?         @db.Uuid
+  projectId         String?         @db.Uuid
   proposalId        String?         @db.Uuid
   proposalVersionId String?         @db.Uuid
   templateId        String?         @db.Uuid
@@ -727,12 +750,14 @@ model Agreement {
   proposal        Proposal?          @relation(fields: [proposalId], references: [id], onDelete: Restrict)
   proposalVersion ProposalVersion?   @relation(fields: [proposalVersionId], references: [id], onDelete: Restrict)
   versions        AgreementVersion[]
-  projects        Project[]
+  projects        Project[]          @relation("ProjectSourceAgreement")
+  project         Project?           @relation("ProjectAgreements", fields: [projectId], references: [id], onDelete: Restrict)
 
   @@unique([workspaceId, number])
   @@index([workspaceId, clientId])
   @@index([workspaceId, status])
   @@index([workspaceId, expiresAt])
+  @@index([projectId])
   @@map("agreements")
 }
 
@@ -843,36 +868,43 @@ enum Visibility {
 
 /// The delivery container. Created by an explicit action — an engagement never becomes a project by itself.
 model Project {
-  id            String         @id @default(uuid()) @db.Uuid
-  documentLinks DocumentLink[]
-  workspaceId   String         @db.Uuid
-  clientId      String         @db.Uuid
-  engagementId  String?        @db.Uuid
-  proposalId    String?        @db.Uuid
-  agreementId   String?        @db.Uuid
-  number        String
-  name          String
-  description   String?
-  status        ProjectStatus  @default(PLANNING)
-  startDate     DateTime?      @db.Date
-  targetDate    DateTime?      @db.Date
-  ownerId       String         @db.Uuid
-  visibility    Visibility     @default(INTERNAL)
-  archivedAt    DateTime?      @db.Timestamptz
-  createdAt     DateTime       @default(now()) @db.Timestamptz
-  updatedAt     DateTime       @updatedAt @db.Timestamptz
+  id                 String         @id @default(uuid()) @db.Uuid
+  documentLinks      DocumentLink[]
+  workspaceId        String         @db.Uuid
+  clientId           String         @db.Uuid
+  engagementId       String?        @db.Uuid
+  proposalId         String?        @db.Uuid
+  agreementId        String?        @db.Uuid
+  number             String
+  name               String
+  description        String?
+  status             ProjectStatus  @default(PLANNING)
+  startDate          DateTime?      @db.Date
+  targetDate         DateTime?      @db.Date
+  ownerId            String         @db.Uuid
+  visibility         Visibility     @default(INTERNAL)
+  /// The rate hours are billed at, remembered from the last time hours were invoiced.
+  hourlyRateMinor    BigInt?
+  hourlyRateCurrency String?        @db.Char(3)
+  archivedAt         DateTime?      @db.Timestamptz
+  createdAt          DateTime       @default(now()) @db.Timestamptz
+  updatedAt          DateTime       @updatedAt @db.Timestamptz
 
   workspace           Workspace            @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
   client              Client               @relation(fields: [clientId], references: [id], onDelete: Restrict)
   engagement          Engagement?          @relation(fields: [engagementId], references: [id], onDelete: Restrict)
-  proposal            Proposal?            @relation(fields: [proposalId], references: [id], onDelete: Restrict)
-  agreement           Agreement?           @relation(fields: [agreementId], references: [id], onDelete: Restrict)
+  proposal            Proposal?            @relation("ProjectSourceProposal", fields: [proposalId], references: [id], onDelete: Restrict)
+  proposals           Proposal[]           @relation("ProjectProposals")
+  agreement           Agreement?           @relation("ProjectSourceAgreement", fields: [agreementId], references: [id], onDelete: Restrict)
+  agreements          Agreement[]          @relation("ProjectAgreements")
   scope               ScopeDocument?
   milestones          Milestone[]
   tasks               Task[]
   changeRequests      ChangeRequest[]
   invoices            Invoice[]
   portalProjectGrants PortalProjectGrant[]
+  timeEntries         TimeEntry[]
+  expenses            Expense[]
   comments            Comment[]
 
   @@unique([workspaceId, number])
@@ -1069,6 +1101,8 @@ model Task {
 
   assigneeUser    User?          @relation("TaskAssignee", fields: [assigneeUserId], references: [id], onDelete: Restrict)
   assigneeContact ClientContact? @relation("TaskContactAssignee", fields: [assigneeContactId], references: [id], onDelete: Restrict)
+
+  timeEntries TimeEntry[]
 
   @@unique([projectId, number])
   @@index([workspaceId, assigneeUserId])
@@ -1285,6 +1319,12 @@ model Invoice {
   allocations   PaymentAllocation[]
   creditNotes   CreditNote[]
 
+  timeEntries TimeEntry[]
+
+  expenses Expense[]
+
+  gatewayOrders GatewayOrder[]
+
   @@unique([workspaceId, number])
   @@index([workspaceId, clientId, status])
   @@index([workspaceId, status, dueDate])
@@ -1412,6 +1452,8 @@ enum NotificationCategory {
   COMMENT
   DOCUMENT_SHARED
   TASK_ASSIGNED
+  ACCOUNT_SECURITY
+  PAYMENT_NOTICE
 }
 
 enum DeliveryStatus {
@@ -1434,6 +1476,7 @@ model PortalUser {
 
   memberships       PortalMembership[]
   sessions          PortalSession[]
+  passwordResets    PasswordResetToken[]
   notifications     Notification[]
   preferences       NotificationPreference[]
   comments          Comment[]
@@ -1663,6 +1706,7 @@ model Document {
   versions   DocumentVersion[]
   links      DocumentLink[]
   accessLogs DocumentAccessLog[]
+  receiptFor Expense[]           @relation("ExpenseReceipt")
 
   @@index([workspaceId, clientId])
   @@index([workspaceId, archivedAt, updatedAt])
@@ -1736,4 +1780,143 @@ model DocumentAccessLog {
 
   @@index([documentId, createdAt])
   @@map("document_access_logs")
+}
+
+/// A one-time link to set a new password, for a workspace user or a portal user (exactly one). Stored hashed, valid for an hour.
+model PasswordResetToken {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String?   @db.Uuid
+  portalUserId String?   @db.Uuid
+  tokenHash    String    @unique
+  expiresAt    DateTime  @db.Timestamptz
+  usedAt       DateTime? @db.Timestamptz
+  requestedIp  String?
+  createdAt    DateTime  @default(now()) @db.Timestamptz
+
+  user       User?       @relation(fields: [userId], references: [id], onDelete: Restrict)
+  portalUser PortalUser? @relation(fields: [portalUserId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@index([portalUserId])
+  @@map("password_reset_tokens")
+}
+
+/// Hours worked on a project. A running timer has runningSince set (one per person); billed hours point at their invoice.
+model TimeEntry {
+  id           String    @id @default(uuid()) @db.Uuid
+  workspaceId  String    @db.Uuid
+  projectId    String    @db.Uuid
+  taskId       String?   @db.Uuid
+  userId       String    @db.Uuid
+  date         DateTime  @db.Date
+  minutes      Int       @default(0)
+  description  String    @default("")
+  billable     Boolean   @default(true)
+  runningSince DateTime? @db.Timestamptz
+  invoiceId    String?   @db.Uuid
+  createdAt    DateTime  @default(now()) @db.Timestamptz
+  updatedAt    DateTime  @updatedAt @db.Timestamptz
+
+  project Project  @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  task    Task?    @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  user    User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  invoice Invoice? @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, projectId, date])
+  @@index([invoiceId])
+  @@index([userId, runningSince])
+  @@map("time_entries")
+}
+
+enum GatewayEnvironment {
+  SANDBOX
+  PRODUCTION
+}
+
+enum GatewayOrderStatus {
+  ACTIVE
+  PAID
+  EXPIRED
+  FAILED
+}
+
+/// The freelancer's own Cashfree account. The secret is encrypted with the server's key and never returned.
+model PaymentGateway {
+  workspaceId     String             @id @db.Uuid
+  provider        String             @default("CASHFREE")
+  environment     GatewayEnvironment @default(SANDBOX)
+  clientId        String
+  secretEncrypted String
+  secretLast4     String
+  enabled         Boolean            @default(true)
+  updatedAt       DateTime           @updatedAt @db.Timestamptz
+
+  @@map("payment_gateways")
+}
+
+/// One checkout started by a client for one invoice. Paid only after the gateway itself confirms it; the payment it
+/// produced is linked so the same gateway payment is never recorded twice.
+model GatewayOrder {
+  id               String             @id @default(uuid()) @db.Uuid
+  workspaceId      String             @db.Uuid
+  invoiceId        String             @db.Uuid
+  provider         String             @default("CASHFREE")
+  environment      GatewayEnvironment
+  orderId          String             @unique
+  cfOrderId        String?
+  amountMinor      BigInt
+  currency         String             @db.Char(3)
+  status           GatewayOrderStatus @default(ACTIVE)
+  gatewayPaymentId String?
+  paymentId        String?            @db.Uuid
+  portalUserId     String?            @db.Uuid
+  createdAt        DateTime           @default(now()) @db.Timestamptz
+  updatedAt        DateTime           @updatedAt @db.Timestamptz
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+
+  @@index([workspaceId, invoiceId])
+  @@map("gateway_orders")
+}
+
+enum ExpenseCategory {
+  SOFTWARE
+  HOSTING
+  CONTRACTOR
+  HARDWARE
+  TRAVEL
+  MARKETING
+  FEES
+  OFFICE
+  OTHER
+}
+
+/// Money spent: on a project (its cost, and billable ones can go on the client's invoice) or on the business (no project).
+model Expense {
+  id                String          @id @default(uuid()) @db.Uuid
+  workspaceId       String          @db.Uuid
+  projectId         String?         @db.Uuid
+  date              DateTime        @db.Date
+  amountMinor       BigInt
+  currency          String          @db.Char(3)
+  category          ExpenseCategory @default(OTHER)
+  description       String
+  vendor            String?
+  billable          Boolean         @default(false)
+  receiptDocumentId String?         @db.Uuid
+  invoiceId         String?         @db.Uuid
+  createdById       String          @db.Uuid
+  createdAt         DateTime        @default(now()) @db.Timestamptz
+  updatedAt         DateTime        @updatedAt @db.Timestamptz
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  project   Project?  @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  receipt   Document? @relation("ExpenseReceipt", fields: [receiptDocumentId], references: [id], onDelete: SetNull)
+  invoice   Invoice?  @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  createdBy User      @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([workspaceId, date])
+  @@index([workspaceId, projectId, date])
+  @@index([invoiceId])
+  @@map("expenses")
 }

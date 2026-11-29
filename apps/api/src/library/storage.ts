@@ -1,4 +1,6 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { GetObjectCommand, HeadBucketCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { randomUUID } from 'node:crypto';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve, sep } from 'node:path';
 
 export const FILE_STORAGE = Symbol('FILE_STORAGE');
@@ -11,6 +13,8 @@ export const FILE_STORAGE = Symbol('FILE_STORAGE');
 export interface FileStorage {
   put(key: string, bytes: Buffer): Promise<void>;
   get(key: string): Promise<Buffer>;
+  /** Throws unless files can be stored right now (readiness check). */
+  probe(): Promise<void>;
 }
 
 export class LocalDiskStorage implements FileStorage {
@@ -30,6 +34,43 @@ export class LocalDiskStorage implements FileStorage {
   }
 
   get(key: string) { return readFile(this.path(key)); }
+
+  async probe() {
+    await mkdir(this.root, { recursive: true, mode: 0o700 });
+    const f = join(this.root, `.probe-${randomUUID()}`); await writeFile(f, 'ok'); await rm(f);
+  }
+}
+
+export interface S3Config { bucket: string; region: string; endpoint?: string; prefix?: string; accessKeyId?: string; secretAccessKey?: string }
+
+/**
+ * A private S3-compatible bucket: AWS S3, Cloudflare R2, Backblaze B2 or MinIO. Needed wherever the server has no lasting
+ * disk (Vercel, App Runner, Render, Fly). Objects are written server-side encrypted and only ever read back by the API.
+ * Credentials come from the config or, when absent, the platform (an IAM role on AWS).
+ */
+export class S3Storage implements FileStorage {
+  private readonly s3: S3Client;
+  constructor(private readonly cfg: S3Config) {
+    this.s3 = new S3Client({
+      region: cfg.region, endpoint: cfg.endpoint, forcePathStyle: !!cfg.endpoint,
+      // Non-AWS stores (R2, B2, MinIO) do not all accept the SDK's default extra checksums; send them only when required.
+      ...(cfg.endpoint ? { requestChecksumCalculation: 'WHEN_REQUIRED' as const, responseChecksumValidation: 'WHEN_REQUIRED' as const } : {}),
+      credentials: cfg.accessKeyId && cfg.secretAccessKey ? { accessKeyId: cfg.accessKeyId, secretAccessKey: cfg.secretAccessKey } : undefined,
+    });
+  }
+  private key(key: string) {
+    if (!/^[A-Za-z0-9/_.-]+$/.test(key) || key.includes('..')) throw new Error('invalid storage key');
+    return `${this.cfg.prefix ?? ''}${key}`;
+  }
+  async put(key: string, bytes: Buffer) {
+    // IfNoneMatch: versions are immutable, never overwritten (where the store supports conditional writes).
+    await this.s3.send(new PutObjectCommand({ Bucket: this.cfg.bucket, Key: this.key(key), Body: bytes, IfNoneMatch: '*', ...(this.cfg.endpoint ? {} : { ServerSideEncryption: 'AES256' }) }));
+  }
+  async get(key: string) {
+    const r = await this.s3.send(new GetObjectCommand({ Bucket: this.cfg.bucket, Key: this.key(key) }));
+    return Buffer.from(await r.Body!.transformToByteArray());
+  }
+  async probe() { await this.s3.send(new HeadBucketCommand({ Bucket: this.cfg.bucket })); }
 }
 
 /** Malware scanning hook (PRD §7.11 "where supported"). The default accepts everything; swap in a real scanner here. */

@@ -1,5 +1,6 @@
 'use client';
 
+import { ExpenseList } from '@/components/expenses/expense-list';
 import { InvoiceQuickLook } from '@/components/quick-look';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
@@ -12,7 +13,7 @@ import { Badge, Button, Card, EmptyState, ErrorNote, Field, PageHeader, Select, 
 import { api, FinanceOverview, InvoiceSummary, Paged, PaymentSummary } from '@/lib/api';
 import { fmtDate, fmtMoney } from '@/lib/format';
 
-const TABS = [['overview', 'Overview'], ['invoices', 'Invoices'], ['payments', 'Payments']] as const;
+const TABS = [['overview', 'Overview'], ['invoices', 'Invoices'], ['payments', 'Payments'], ['expenses', 'Expenses']] as const;
 type Tab = (typeof TABS)[number][0];
 const BUCKETS: Record<string, string> = { NOT_DUE: 'Not yet due', DAYS_1_30: '1–30 days late', DAYS_31_60: '31–60 days late', DAYS_61_90: '61–90 days late', DAYS_90_PLUS: 'Over 90 days late' };
 const label = (s: string) => s.charAt(0) + s.slice(1).toLowerCase().replace(/_/g, ' ');
@@ -25,7 +26,7 @@ function FinanceView() {
   const params = useSearchParams();
   const router = useRouter();
   const tab = (TABS.find(([k]) => k === params.get('tab'))?.[0] ?? 'overview') as Tab;
-  const [recording, setRecording] = useState(false);
+  const [recording, setRecording] = useState(params.get('pay') === '1'); // ?pay=1: opened from the Create menu
   const creating = params.get('new') === '1';
   const go = (t: Tab) => router.replace(`/finance?tab=${t}`);
 
@@ -42,6 +43,7 @@ function FinanceView() {
       {tab === 'overview' && <Overview />}
       {tab === 'invoices' && <Invoices />}
       {tab === 'payments' && <Payments onRecord={() => setRecording(true)} />}
+      {tab === 'expenses' && <ExpenseList />}
       <NewInvoiceDialog open={creating} onClose={() => router.replace('/finance?tab=invoices')} defaultClientId={params.get('clientId') ?? undefined} defaultProjectId={params.get('projectId') ?? undefined} />
       <RecordPaymentDialog open={recording} onClose={() => setRecording(false)} onDone={() => { setRecording(false); go('payments'); }} />
     </>
@@ -63,6 +65,7 @@ function Overview() {
             <Stat label="Invoiced" value={fmtMoney(c.invoiced)} note={c.credited.amountMinor !== '0' ? `${fmtMoney(c.credited)} credited` : undefined} />
             <Stat label="Outstanding" value={fmtMoney(c.outstanding)} note={c.openInvoices ? `${c.openInvoices} open` : 'Nothing owed'} />
             <Stat label="Overdue" value={fmtMoney(c.overdue)} note={c.overdueInvoices ? `${c.overdueInvoices} past due` : 'None'} tone={c.overdueInvoices ? 'warn' : undefined} />
+            <Stat label="Expenses" value={fmtMoney(c.expenses)} note="Spent in this period" />
           </div>
           {c.unallocatedCash.amountMinor !== '0' && (
             <p className="rounded-control bg-info-soft px-4 py-3 text-info-ink">{fmtMoney(c.unallocatedCash)} has been received but not applied to any invoice. <Link href="/finance?tab=payments" className="font-medium underline">Review payments</Link></p>)}
@@ -82,8 +85,10 @@ function Overview() {
   );
 }
 
+const VIEWS = ['', 'open', 'overdue', 'paid', 'draft', 'void'];
 function Invoices() {
-  const [view, setView] = useState('');
+  const params = useSearchParams();
+  const [view, setView] = useState(VIEWS.includes(params.get('view') ?? '') ? params.get('view')! : ''); // ?view=overdue from the dashboard
   const [page, setPage] = useState(1);
   const [peek, setPeek] = useState<string | null>(null);
   const list = useQuery({ queryKey: ['invoices', view, page], queryFn: () => api<Paged<InvoiceSummary>>('/invoices', { query: { view, page } }), placeholderData: (p) => p });

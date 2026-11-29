@@ -64,11 +64,12 @@ export class FinanceService {
          GROUP BY p."currency"`,
       this.prisma.creditNote.groupBy({ by: ['currency'], where: { workspaceId: w, issuedAt: { gte: from, lte: to } }, _sum: { amountMinor: true } }),
     ]);
+    const spent = await this.prisma.expense.groupBy({ by: ['currency'], where: { workspaceId: w, date: { gte: from, lte: to } }, _sum: { amountMinor: true } });
 
-    type Row = { currency: string; invoiced: bigint; cashReceived: bigint; withheld: bigint; credited: bigint; outstanding: bigint; overdue: bigint; unallocatedCash: bigint; openInvoices: number; overdueInvoices: number; ageing: Record<AgeingBucket, bigint> };
+    type Row = { currency: string; invoiced: bigint; cashReceived: bigint; withheld: bigint; credited: bigint; outstanding: bigint; overdue: bigint; unallocatedCash: bigint; expenses: bigint; openInvoices: number; overdueInvoices: number; ageing: Record<AgeingBucket, bigint> };
     const rows = new Map<string, Row>();
     const row = (c: string): Row => {
-      if (!rows.has(c)) rows.set(c, { currency: c, invoiced: 0n, cashReceived: 0n, withheld: 0n, credited: 0n, outstanding: 0n, overdue: 0n, unallocatedCash: 0n, openInvoices: 0, overdueInvoices: 0, ageing: Object.fromEntries(AGEING_BUCKETS.map((b) => [b, 0n])) as Record<AgeingBucket, bigint> });
+      if (!rows.has(c)) rows.set(c, { currency: c, invoiced: 0n, cashReceived: 0n, withheld: 0n, credited: 0n, outstanding: 0n, overdue: 0n, unallocatedCash: 0n, expenses: 0n, openInvoices: 0, overdueInvoices: 0, ageing: Object.fromEntries(AGEING_BUCKETS.map((b) => [b, 0n])) as Record<AgeingBucket, bigint> });
       return rows.get(c)!;
     };
     for (const i of inv) {
@@ -78,6 +79,7 @@ export class FinanceService {
     }
     for (const p of pay) Object.assign(row(p.currency), { cashReceived: p.cash, withheld: p.withheld, unallocatedCash: p.unallocated });
     for (const n of notes) row(n.currency).credited += n._sum.amountMinor ?? 0n;
+    for (const x of spent) row(x.currency).expenses = x._sum.amountMinor ?? 0n;
     row(ws.defaultCurrency); // always show the workspace currency, even when empty
 
     const m = (c: string, v: bigint) => moneyToJson(money(v, c));
@@ -85,7 +87,7 @@ export class FinanceService {
       period: { from: ymd(from), to: ymd(to) }, asOf: ymd(today),
       currencies: [...rows.values()].sort((x, y) => (x.currency === ws.defaultCurrency ? -1 : y.currency === ws.defaultCurrency ? 1 : x.currency.localeCompare(y.currency))).map((r) => ({
         currency: r.currency, invoiced: m(r.currency, r.invoiced), cashReceived: m(r.currency, r.cashReceived), withheld: m(r.currency, r.withheld), credited: m(r.currency, r.credited),
-        outstanding: m(r.currency, r.outstanding), overdue: m(r.currency, r.overdue), unallocatedCash: m(r.currency, r.unallocatedCash), openInvoices: r.openInvoices, overdueInvoices: r.overdueInvoices,
+        outstanding: m(r.currency, r.outstanding), overdue: m(r.currency, r.overdue), unallocatedCash: m(r.currency, r.unallocatedCash), expenses: m(r.currency, r.expenses), openInvoices: r.openInvoices, overdueInvoices: r.overdueInvoices,
         ageing: AGEING_BUCKETS.map((b) => ({ bucket: b, amount: m(r.currency, r.ageing[b]) })),
       })),
     };

@@ -8,7 +8,7 @@ import { loadEnv } from './config/env';
 async function bootstrap() {
   const env = loadEnv();
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
-  app.set('trust proxy', 1);
+  app.set('trust proxy', env.trustProxy); // proxies in front: the platform's load balancer, plus the web app's /api proxy if used
   configureApp(app, env.webOrigin);
   app.enableShutdownHooks();
   await app.listen(env.port);

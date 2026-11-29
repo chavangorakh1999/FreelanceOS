@@ -1,7 +1,7 @@
 import { DecisionChannel, DecisionKind, PaymentTermKind, PricingModel, ProposalStatus, SectionKind } from '@prisma/client';
 import { Transform, Type } from 'class-transformer';
 import {
-  ArrayMaxSize, IsArray, IsDate, IsEnum, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested,
+  ArrayMaxSize, IsArray, IsDate, IsEnum, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested, IsBoolean,
 } from 'class-validator';
 import { PageQuery } from '../common/pagination';
 
@@ -9,9 +9,14 @@ const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? val
 export const CURRENCIES = ['INR', 'USD', 'EUR', 'GBP', 'AED', 'AUD', 'CAD', 'SGD', 'JPY', 'KWD'];
 
 export class CreateProposalDto {
-  @IsUUID() clientId: string;
+  /** Optional when a project is given: the client is taken from it. */
+  @IsOptional() @IsUUID() clientId?: string;
+  /** The project this proposal belongs to. */
+  @IsOptional() @IsUUID() projectId?: string;
   @IsOptional() @IsUUID() engagementId?: string;
   @IsOptional() @IsUUID() templateId?: string;
+  /** A ready-to-send draft from the lead: its requirements become the scope; no template guidance to replace. */
+  @IsOptional() @IsBoolean() quick?: boolean;
   @Transform(trim) @IsString() @MinLength(1) @MaxLength(200) title: string;
   @IsOptional() @IsIn(CURRENCIES) currency?: string;
 }
@@ -61,6 +66,7 @@ export class DecisionDto {
 
 export class ListProposalsQuery extends PageQuery {
   @IsOptional() @IsUUID() clientId?: string;
+  @IsOptional() @IsUUID() projectId?: string;
   @IsOptional() @IsUUID() engagementId?: string;
   @IsOptional() @IsEnum(ProposalStatus) status?: ProposalStatus;
   @IsOptional() @Transform(trim) @IsString() @MaxLength(100) q?: string;
