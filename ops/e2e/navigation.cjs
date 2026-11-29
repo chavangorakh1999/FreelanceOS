@@ -22,7 +22,10 @@ const ids = require(process.argv[2] + '/ids.json');
   const d = p.locator('dialog[open]'); if (await d.getByLabel('Title').inputValue() !== leadTitle) throw new Error('title should default to the project name');
   await d.getByRole('button', { name: 'Create proposal' }).click(); await p.waitForURL(/\/proposals\/[0-9a-f-]{36}$/);
   await p.getByRole('navigation', { name: 'Breadcrumb' }).getByText(leadTitle).waitFor();
-  const pc = await p.getByRole('navigation', { name: 'Breadcrumb' }).innerText(); if (!pc.includes('Projects') || !pc.includes(leadTitle)) throw new Error('proposal crumbs: ' + pc);
+  // The breadcrumb fills in once the proposal has loaded; poll it rather than read it once (slow CI machines).
+  const pc = await p.waitForFunction((t) => { const n = document.querySelector('nav[aria-label="Breadcrumb"]'); const x = n?.innerText ?? ''; return x.includes('Projects') && x.includes(t) && x.includes('PROP') ? x : false; }, leadTitle, { timeout: 15000 })
+    .then((h) => h.jsonValue()).catch(async () => { throw new Error('proposal crumbs: ' + (await p.getByRole('navigation', { name: 'Breadcrumb' }).innerText())); });
+  void pc;
   ok('the proposal is created inside the project (no client or project to pick) and its breadcrumb shows the project');
   if (await p.locator('nav[aria-label="Workspace"] >> text=Proposals').count()) throw new Error('Proposals should not be in the sidebar');
   ok('Proposals are not in the sidebar');
