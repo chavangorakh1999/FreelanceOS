@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma, TemplateKind } from '@prisma/client';
+import { PricingModel, Prisma, TemplateKind } from '@prisma/client';
 import { money, toDecimalString } from '@freelanceos/shared';
 import { AuditService } from '../audit/audit.service';
 import { AuthContext } from '../common/auth';
 import { DomainError, notFound } from '../common/errors';
 import { PrismaService } from '../prisma/prisma.service';
 import { DEFAULT_TEMPLATES } from './defaults';
+import { fit } from '../proposals/billing';
 
 type Db = Prisma.TransactionClient | PrismaService;
 
@@ -24,10 +25,21 @@ export class TemplatesService {
 
   async list(workspaceId: string, kind?: TemplateKind) {
     await this.ensureDefaults(this.prisma, workspaceId);
-    return this.prisma.documentTemplate.findMany({
+    const rows = await this.prisma.documentTemplate.findMany({
       where: { workspaceId, archivedAt: null, ...(kind ? { kind } : {}) },
       orderBy: [{ kind: 'asc' }, { name: 'asc' }],
     });
+    // A proposal template's billing type, so the picker can offer the ones that match the project first.
+    return rows.map((r) => ({ ...r, pricingModel: r.kind === 'PROPOSAL' ? ((r.body as { pricingModel?: string } | null)?.pricingModel ?? 'FIXED') : null }));
+  }
+
+  /** The proposal template that best fits a project billed this way: same type first, then a close one; oldest first. */
+  async bestFor(db: Db, workspaceId: string, model: PricingModel) {
+    await this.ensureDefaults(db, workspaceId);
+    const all = await db.documentTemplate.findMany({ where: { workspaceId, kind: 'PROPOSAL', archivedAt: null }, orderBy: { createdAt: 'asc' } });
+    const scored = all.map((t) => ({ t, score: fit(model, (t.body as { pricingModel?: string } | null)?.pricingModel ?? 'FIXED') }));
+    const best = scored.reduce<(typeof scored)[number] | null>((b, x) => (x.score > (b?.score ?? -1) ? x : b), null);
+    return best ? { template: best.t, matches: best.score > 0 } : null;
   }
 
   /**

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { calculateInvoice, hasPlaceholder, money, Money, parseMoney, placeholderTitles } from '@freelanceos/shared';
-import { Prisma, ProposalVersion } from '@prisma/client';
+import { Prisma, ProposalVersion, PricingModel } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { AuthContext } from '../common/auth';
 import { DomainError, notFound } from '../common/errors';
@@ -8,6 +8,7 @@ import { moneyToJson } from '../common/money-dto';
 import { skipTake } from '../common/pagination';
 import { renderProposalHtml } from '../documents/html';
 import { PdfService } from '../documents/pdf.service';
+import { termsFor } from './billing';
 import { NotificationsService } from '../notifications/notifications.service';
 import { BrandingService } from '../account/branding.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -129,9 +130,15 @@ export class ProposalsService {
         const e = await tx.engagement.findFirst({ where: { id: engagementId, workspaceId: a.workspaceId, clientId: client.id } });
         if (!e) throw new DomainError('INVALID_ENGAGEMENT', 'That engagement does not belong to this client', 422);
       }
-      const tpl = dto.quick ? null : await this.templates.find(tx, a.workspaceId, 'PROPOSAL', dto.templateId);
+      // In a project with a billing type, the default template is one of that type; a named template is used as chosen.
+      const billing = project?.billingModel ?? null;
+      const best = !dto.quick && !dto.templateId && billing ? await this.templates.bestFor(tx, a.workspaceId, billing) : null;
+      const tpl = dto.quick ? null : best ? best.template : await this.templates.find(tx, a.workspaceId, 'PROPOSAL', dto.templateId);
       if (dto.templateId && !tpl && !dto.quick) throw notFound('Template');
-      const body = (dto.quick ? await this.quickBody(tx, a.workspaceId, client.name, engagementId, dto.title) : tpl?.body ?? {}) as { pricingModel?: string; currency?: string; sections?: { kind: string; title: string; body: string }[]; paymentTerms?: { label: string; kind: string; percentageBps?: number; dueInDays?: number }[]; lineItems?: { description: string; quantity: string; unitLabel?: string; unitRate: string; discountBps?: number; taxBps?: number }[] };
+      const raw = (dto.quick ? await this.quickBody(tx, a.workspaceId, client.name, engagementId, dto.title, billing) : tpl?.body ?? {}) as Record<string, unknown>;
+      // No template of the project's type: keep its text, but bill the way the project is billed.
+      const fitted = best && !best.matches ? { ...raw, pricingModel: billing, paymentTerms: termsFor(billing) } : raw;
+      const body = fitted as { pricingModel?: string; currency?: string; sections?: { kind: string; title: string; body: string }[]; paymentTerms?: { label: string; kind: string; percentageBps?: number; dueInDays?: number }[]; lineItems?: { description: string; quantity: string; unitLabel?: string; unitRate: string; discountBps?: number; taxBps?: number }[] };
       const ws = await tx.workspace.findUniqueOrThrow({ where: { id: a.workspaceId }, select: { defaultCurrency: true, name: true } });
       const currency = dto.currency ?? body.currency ?? ws.defaultCurrency;
       const subst = (t: string) => t.replaceAll('{{client.name}}', client.name).replaceAll('{{freelancer.name}}', ws.name);
@@ -165,21 +172,22 @@ export class ProposalsService {
 
   /**
    * A draft that can be shared as it stands: a short introduction, the lead's requirements as the scope, standard terms
-   * and a 50/50 split. Pricing is added after (the calculator fills it). No [bracketed] guidance to replace.
+   * and payment terms that fit how the project is billed (a 50/50 split when it is not set). Pricing is added after (the
+   * calculator fills it). No [bracketed] guidance to replace.
    */
-  private async quickBody(tx: Tx, workspaceId: string, clientName: string, engagementId: string | undefined, title: string) {
+  private async quickBody(tx: Tx, workspaceId: string, clientName: string, engagementId: string | undefined, title: string, billing: PricingModel | null) {
     const e = engagementId ? await tx.engagement.findFirst({ where: { id: engagementId, workspaceId }, include: { requirements: { where: { kind: 'REQUIREMENT' }, orderBy: [{ position: 'asc' }, { createdAt: 'asc' }] } } }) : null;
     const scope = e?.requirements.length
       ? e.requirements.map((r) => `- ${r.title}${r.detail ? `: ${r.detail}` : ''}`).join('\n')
       : `${title}, as discussed. The pricing below lists each part of the work.`;
     return {
-      pricingModel: 'FIXED',
+      pricingModel: billing ?? 'FIXED',
       sections: [
         { kind: 'INTRODUCTION', title: 'Introduction', body: `Thank you for the opportunity to work with ${clientName}. This proposal covers ${title}.${e?.description ? `\n\n${e.description}` : ''}` },
         { kind: 'SCOPE', title: 'Scope of work', body: scope },
         { kind: 'TERMS', title: 'Commercial terms', body: 'Fees are exclusive of applicable taxes unless stated. Work outside this scope is handled through a change request and priced separately. This proposal is valid until the date shown above.' },
       ],
-      paymentTerms: [{ label: 'On acceptance', kind: 'UPFRONT', percentageBps: 5000 }, { label: 'On completion', kind: 'ON_COMPLETION', percentageBps: 5000 }],
+      paymentTerms: termsFor(billing),
     };
   }
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { ChevronRight } from 'lucide-react';
+import { BILLING_CHOICES, billingLabel } from '@/lib/billing';
 import { Crumbs } from '@/components/crumbs';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
@@ -43,6 +44,7 @@ function ProjectView() {
   const q = useQuery({ queryKey: ['project', id], queryFn: () => api<ProjectDetail>(`/projects/${id}`) });
   const refresh = () => { void qc.invalidateQueries({ queryKey: ['project', id] }); void qc.invalidateQueries({ queryKey: ['projects'] }); void qc.invalidateQueries({ queryKey: ['dashboard'] }); };
   const [moving, setMoving] = useState<ProjectStatus | null>(null);
+  const bill = useMutation({ mutationFn: (billingModel: string) => api(`/projects/${id}`, { method: 'PATCH', body: { billingModel } }), onSuccess: refresh });
   const move = useMutation({ mutationFn: (status: ProjectStatus) => api(`/projects/${id}`, { method: 'PATCH', body: { status } }), onSuccess: () => { setMoving(null); refresh(); } });
 
   if (q.isLoading) return <Spinner />;
@@ -100,6 +102,10 @@ function ProjectView() {
               <h2 id="det-h" className="mb-4 text-lg font-semibold">Details</h2>
               <dl className="grid grid-cols-[120px_minmax(0,1fr)] gap-y-3">
                 <dt className="text-muted">Client</dt><dd><Link href={`/clients/${p.client.id}`} className="text-accent hover:underline">{p.client.name}</Link></dd>
+                <dt className="self-center text-muted"><label htmlFor="billing">Billing</label></dt>
+                <dd>{closed ? billingLabel(p.billingModel) : <Select id="billing" className="h-9 w-52" value={p.billingModel ?? ''} onChange={(e) => e.target.value && bill.mutate(e.target.value)}>
+                  {!p.billingModel && <option value="">Not set</option>}{BILLING_CHOICES.map((b) => <option key={b.value} value={b.value}>{b.label}</option>)}
+                  {p.billingModel && !BILLING_CHOICES.some((b) => b.value === p.billingModel) && <option value={p.billingModel}>{billingLabel(p.billingModel)}</option>}</Select>}</dd>
                 <dt className="text-muted">Lead</dt><dd>{p.engagement ? <Link href={`/engagements/${p.engagement.id}`} className="text-accent hover:underline">{p.engagement.title}</Link> : 'None'}</dd>
                 <dt className="text-muted">Proposal</dt><dd>{p.proposal ? <Link href={`/proposals/${p.proposal.id}`} className="text-accent hover:underline">{p.proposal.number}</Link> : 'None'}</dd>
                 <dt className="text-muted">Agreement</dt><dd>{p.agreement ? <Link href={`/agreements/${p.agreement.id}`} className="text-accent hover:underline">{p.agreement.number}</Link> : 'None'}</dd>

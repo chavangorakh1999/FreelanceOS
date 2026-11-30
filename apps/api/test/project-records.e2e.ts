@@ -52,6 +52,54 @@ describe('everything after the lead lives in a project', () => {
     expect(refused.join(' ')).not.toMatch(/bracketed|valid-until/);
   });
 
+  it('a new proposal follows how the project is billed: the matching template and its payment terms', async () => {
+    const { client, project } = await leadToProject();
+    const tpls = (await get('/templates?kind=PROPOSAL').expect(200)).body as { id: string; name: string; pricingModel: string }[];
+    expect(tpls.map((t) => [t.name, t.pricingModel])).toEqual(expect.arrayContaining([['Milestone-based project', 'MILESTONE'], ['Monthly retainer', 'RETAINER'], ['Fixed-price project', 'FIXED']]));
+    const latest = async (id: string) => (await get(`/proposals/${id}/versions/1`).expect(200)).body as { pricingModel: string; sections: { title: string }[]; paymentTerms: { label: string; kind: string; percentageBps: number | null }[] };
+
+    await h.http().patch(`/projects/${project.id}`).set(T()).send({ billingModel: 'MILESTONE' }).expect(200);
+    const m = await latest((await post('/proposals', { projectId: project.id, title: 'Store rebuild' }).expect(201)).body.id);
+    expect(m.pricingModel).toBe('MILESTONE');
+    expect(m.sections.map((x) => x.title)).toContain('Milestones and payments');
+    expect(m.paymentTerms.map((t) => [t.kind, t.percentageBps])).toEqual([['UPFRONT', 2000], ['MILESTONE', 6000], ['ON_COMPLETION', 2000]]);
+
+    // "Write proposal" from the lead uses terms of the same type.
+    const q = await latest((await post('/proposals', { projectId: project.id, title: 'Quick', quick: true }).expect(201)).body.id);
+    expect(q.pricingModel).toBe('MILESTONE');
+    expect(q.paymentTerms.map((t) => t.kind)).toEqual(['UPFRONT', 'MILESTONE', 'ON_COMPLETION']);
+
+    // A template picked by name is used as chosen.
+    const fixed = tpls.find((t) => t.pricingModel === 'FIXED')!;
+    expect((await latest((await post('/proposals', { projectId: project.id, title: 'x', templateId: fixed.id }).expect(201)).body.id)).pricingModel).toBe('FIXED');
+
+    // A monthly retainer project gets the retainer template; an hourly one, monthly invoicing for time worked.
+    const r = (await post('/projects', { clientId: client.id, name: 'Care plan', billingModel: 'RETAINER' }).expect(201)).body;
+    const rp = await latest((await post('/proposals', { projectId: r.id, title: 'Care plan' }).expect(201)).body.id);
+    expect(rp.pricingModel).toBe('RETAINER');
+    expect(rp.sections.map((x) => x.title)).toContain('What the retainer covers');
+    const hr = (await post('/projects', { clientId: client.id, name: 'Support', billingModel: 'HOURLY' }).expect(201)).body;
+    const hp = await latest((await post('/proposals', { projectId: hr.id, title: 'Support', quick: true }).expect(201)).body.id);
+    expect(hp).toMatchObject({ pricingModel: 'HOURLY', paymentTerms: [{ kind: 'NET_DAYS', label: 'Invoiced monthly for time worked' }] });
+
+    // With no template of that type left, a template's text is kept but billed the project's way.
+    await h.http().delete(`/templates/${tpls.find((t) => t.pricingModel === 'RETAINER')!.id}`).set(T()).expect(204);
+    const fb = await latest((await post('/proposals', { projectId: r.id, title: 'Care plan 2' }).expect(201)).body.id);
+    expect(fb.pricingModel).toBe('RETAINER');
+    expect(fb.paymentTerms).toEqual([expect.objectContaining({ kind: 'NET_DAYS', label: 'Monthly fee, invoiced at the start of each month' })]);
+  });
+
+  it('a project with no billing type takes it from its accepted proposal', async () => {
+    const { project } = await leadToProject();
+    expect((await get(`/projects/${project.id}`).expect(200)).body.billingModel).toBeNull();
+    const prop = (await post('/proposals', { projectId: project.id, title: 'Store rebuild' }).expect(201)).body;
+    await h.http().put(`/proposals/${prop.id}/versions/1`).set(T()).send(CONTENT).expect(200); // MILESTONE
+    await post(`/proposals/${prop.id}/versions/1/share`).expect(200);
+    await post(`/proposals/${prop.id}/versions/1/decision`, { decision: 'ACCEPTED', channel: 'EMAIL' }).expect(201);
+    expect((await get(`/projects/${project.id}`).expect(200)).body.billingModel).toBe('MILESTONE');
+    await h.http().patch(`/projects/${project.id}`).set(T()).send({ billingModel: 'NOPE' }).expect(400);
+  });
+
   it('accepting the proposal makes it the project source and fills the empty first scope draft', async () => {
     const { project } = await leadToProject();
     const prop = (await post('/proposals', { projectId: project.id, title: 'Store rebuild' }).expect(201)).body;

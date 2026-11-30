@@ -114,6 +114,7 @@ export class ProjectsService {
         data: {
           workspaceId: a.workspaceId, clientId, engagementId: engagement?.id, proposalId: proposal?.id, agreementId: dto.agreementId,
           number, name, description: dto.description, startDate: dto.startDate, targetDate: dto.targetDate, ownerId: a.userId,
+          billingModel: dto.billingModel ?? proposal?.acceptedVersion?.pricingModel ?? null,
           scope: { create: { workspaceId: a.workspaceId, versions: { create: { workspaceId: a.workspaceId, versionNumber: 1, createdById: a.userId, summary: proposal ? `Drafted from accepted proposal ${proposal.number}` : null, items: { create: items } } } } },
         },
       });

@@ -62,6 +62,16 @@ export const DEFAULT_TEMPLATES: DefaultTemplate[] = [
     },
   },
   {
+    kind: 'PROPOSAL',
+    name: 'Monthly retainer',
+    description: 'A fixed monthly fee for an agreed amount of ongoing work.',
+    body: {
+      pricingModel: 'RETAINER',
+      sections: proposalSections([{ kind: 'CUSTOM', title: 'What the retainer covers', body: '[Hours or work included each month, response times, what happens to unused hours, and how extra work is priced.]' }]),
+      paymentTerms: [{ label: 'Monthly fee, invoiced at the start of each month', kind: 'NET_DAYS', dueInDays: 7 }],
+    },
+  },
+  {
     kind: 'AGREEMENT',
     name: 'Services agreement (general starting point)',
     description: 'Generic independent-contractor clauses. A starting point only: have it reviewed before use; it is not legal advice.',

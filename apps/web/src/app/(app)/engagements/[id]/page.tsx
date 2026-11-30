@@ -1,5 +1,6 @@
 'use client';
 
+import { BILLING_CHOICES } from '@/lib/billing';
 import { LinkedRecords } from '@/components/linked-records';
 import { ProjectBadge, ProposalBadge } from '@/components/status';
 import { Crumbs } from '@/components/crumbs';
@@ -26,15 +27,17 @@ export default function EngagementDetailPage() {
   });
 
   const router = useRouter();
+  // A new project is billed the way chosen here; its proposal starts from a matching template and payment terms.
+  const [billing, setBilling] = useState('FIXED');
   const write = useMutation({
     mutationFn: async () => {
-      const projectId = q.data?.projects?.[0]?.id ?? (await api<{ id: string }>('/projects', { body: { engagementId: id } })).id;
+      const projectId = q.data?.projects?.[0]?.id ?? (await api<{ id: string }>('/projects', { body: { engagementId: id, billingModel: billing } })).id;
       return api<{ id: string }>('/proposals', { body: { projectId, title: q.data!.title, quick: true } });
     },
     onSuccess: (p) => { void qc.invalidateQueries({ queryKey: ['engagement', id] }); router.push(`/proposals/${p.id}`); },
   });
   const start = useMutation({
-    mutationFn: () => api<{ id: string }>('/projects', { body: { engagementId: id } }),
+    mutationFn: () => api<{ id: string }>('/projects', { body: { engagementId: id, billingModel: billing } }),
     onSuccess: (p) => { void qc.invalidateQueries({ queryKey: ['engagement', id] }); router.push(`/projects/${p.id}?tab=proposals`); },
   });
 
@@ -54,6 +57,8 @@ export default function EngagementDetailPage() {
             {stages.data?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </Select>
           {/* A lead becomes a project; its proposal, agreement and everything after are made inside that project. */}
+          {!e.projects?.[0] && <Select aria-label="Billed as" title="How the project will be billed" value={billing} className="w-44" onChange={(ev) => setBilling(ev.target.value)}>
+            {BILLING_CHOICES.map((b) => <option key={b.value} value={b.value}>{b.label}</option>)}</Select>}
           {e.projects?.[0] ? <Link href={`/projects/${e.projects[0].id}`} className={btnSecondary}>Open project</Link>
             : <Button disabled={start.isPending || write.isPending} onClick={() => start.mutate()}>{start.isPending ? 'Starting…' : 'Start project only'}</Button>}
           {/* The usual next step in one click: the project is started if needed and a ready-to-send draft opens. */}

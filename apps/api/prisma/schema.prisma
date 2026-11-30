@@ -883,6 +883,8 @@ model Project {
   targetDate         DateTime?      @db.Date
   ownerId            String         @db.Uuid
   visibility         Visibility     @default(INTERNAL)
+  /// How this project is billed. New proposals in it start from a matching template and payment terms.
+  billingModel       PricingModel?
   /// The rate hours are billed at, remembered from the last time hours were invoiced.
   hourlyRateMinor    BigInt?
   hourlyRateCurrency String?        @db.Char(3)
