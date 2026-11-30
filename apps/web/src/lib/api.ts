@@ -182,7 +182,7 @@ export interface AgreementVersion {
   clauses: { heading: string; body: string }[]; signers: Signer[];
   events: { id: string; type: string; method: string; occurredAt: string; evidence: string | null; signerId: string | null; signatureKind: 'TYPED' | 'DRAWN' | 'UPLOADED' | null }[];
 }
-export interface TemplateInfo { id: string; kind: 'PROPOSAL' | 'AGREEMENT'; name: string; description: string | null }
+export interface TemplateInfo { id: string; kind: 'PROPOSAL' | 'AGREEMENT'; name: string; description: string | null; pricingModel: string | null }
 
 // ───────── Phase 3 types ─────────
 
@@ -193,7 +193,7 @@ export interface ProjectSummary {
   client: { id: string; name: string }; progress: Progress;
 }
 export interface ProjectDetail extends Omit<ProjectSummary, 'client'> {
-  description: string | null; visibility: string; clientId: string;
+  description: string | null; visibility: string; clientId: string; billingModel: string | null;
   client: { id: string; name: string };
   engagement: { id: string; title: string } | null;
   proposal: { id: string; number: string; title: string } | null;

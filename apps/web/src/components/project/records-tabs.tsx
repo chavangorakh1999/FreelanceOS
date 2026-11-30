@@ -1,5 +1,6 @@
 'use client';
 
+import { BILLING_CHOICES, billingLabel, suits } from '@/lib/billing';
 import { ExpenseList } from '@/components/expenses/expense-list';
 import { ProfitCard } from '@/components/expenses/profit-card';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -45,27 +46,51 @@ export function ProposalsTab({ project, closed }: { project: ProjectDetail; clos
 
 function NewProposal({ project, onClose }: { project: ProjectDetail; onClose: () => void }) {
   const router = useRouter();
+  const qc = useQueryClient();
   const templates = useQuery({ queryKey: ['templates', 'PROPOSAL'], queryFn: () => api<TemplateInfo[]>('/templates', { query: { kind: 'PROPOSAL' } }) });
   const [title, setTitle] = useState(project.name);
+  // How the project is billed decides which template fits; it can be set (or changed) right here.
+  const [billing, setBilling] = useState(project.billingModel ?? '');
   const [from, setFrom] = useState('');
   // Your past proposals (from any project) can be copied in: sections, pricing and terms, ready to adjust.
   const past = useQuery({ queryKey: ['proposals', 'all-for-copy'], queryFn: () => api<Paged<ProposalSummary>>('/proposals', { query: { pageSize: 50 } }) });
   const copying = from.startsWith('p:');
+  const matching = (templates.data ?? []).filter((t) => suits(billing, t.pricingModel));
+  const others = (templates.data ?? []).filter((t) => !suits(billing, t.pricingModel));
   const m = useMutation({
-    mutationFn: () => copying
-      ? api<{ id: string }>(`/proposals/${from.slice(2)}/duplicate`, { body: { projectId: project.id } })
-      : api<{ id: string }>('/proposals', { body: { projectId: project.id, title: title.trim(), templateId: from.startsWith('t:') ? from.slice(2) : undefined } }),
+    mutationFn: async () => {
+      if (billing && billing !== project.billingModel) {
+        await api(`/projects/${project.id}`, { method: 'PATCH', body: { billingModel: billing } });
+        void qc.invalidateQueries({ queryKey: ['project', project.id] });
+      }
+      return copying
+        ? api<{ id: string }>(`/proposals/${from.slice(2)}/duplicate`, { body: { projectId: project.id } })
+        : api<{ id: string }>('/proposals', { body: { projectId: project.id, title: title.trim(), templateId: from.startsWith('t:') ? from.slice(2) : best?.id } });
+    },
     onSuccess: (p) => router.push(`/proposals/${p.id}`),
   });
   const tpl = templates.data?.find((t) => `t:${t.id}` === from);
+  // The template the first option names; it is sent as chosen, so what the label says is what you get.
+  const best = billing ? matching.find((t) => t.pricingModel === billing) ?? matching[0] : templates.data?.find((t) => t.pricingModel === 'FIXED') ?? templates.data?.[0];
+  const hint = copying ? 'A copy with its sections, pricing and payment terms, filed under this project.'
+    : tpl ? `${tpl.description ?? tpl.name}${billing && !suits(billing, tpl.pricingModel) ? ` Note: this is a ${billingLabel(tpl.pricingModel).toLowerCase()} template, but the project is billed as ${billingLabel(billing).toLowerCase()}.` : ''}`
+    : best ? `${best.name}: ${best.description ?? ''}` : 'The default template.';
   return (
     <Dialog open onClose={onClose} title={`New proposal for ${project.client.name}`}
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" type="submit" form="proj-proposal" disabled={m.isPending || (!copying && !title.trim())}>{m.isPending ? 'Creating…' : 'Create proposal'}</Button></>}>
       <form id="proj-proposal" className="grid gap-4" onSubmit={(e) => { e.preventDefault(); m.mutate(); }}>
-        <Field label="Start from" hint={copying ? 'A copy with its sections, pricing and payment terms, filed under this project.' : tpl?.description ?? 'The first template, with guidance to replace.'}>
+        {!copying && <Field label="Billed as" hint={billing ? BILLING_CHOICES.find((b) => b.value === billing)?.hint ?? billingLabel(billing) : 'How this project is billed. Saved on the project.'}>
+          {(id, d) => <Select id={id} aria-describedby={d} value={billing} onChange={(e) => { setBilling(e.target.value); setFrom(''); }}>
+            {!billing && <option value="">Not decided</option>}
+            {BILLING_CHOICES.map((b) => <option key={b.value} value={b.value}>{b.label}</option>)}
+            {billing && !BILLING_CHOICES.some((b) => b.value === billing) && <option value={billing}>{billingLabel(billing)}</option>}
+          </Select>}
+        </Field>}
+        <Field label="Start from" hint={hint}>
           {(id, d) => <Select id={id} aria-describedby={d} value={from} onChange={(e) => setFrom(e.target.value)}>
-            <option value="">Default template</option>
-            {templates.data?.length ? <optgroup label="Templates">{templates.data.map((t) => <option key={t.id} value={`t:${t.id}`}>{t.name}</option>)}</optgroup> : null}
+            <option value="">{best ? `Best match: ${best.name}` : 'Default template'}</option>
+            {matching.length ? <optgroup label={billing ? `${billingLabel(billing)} templates` : 'Templates'}>{matching.map((t) => <option key={t.id} value={`t:${t.id}`}>{t.name}</option>)}</optgroup> : null}
+            {others.length ? <optgroup label="Other billing types">{others.map((t) => <option key={t.id} value={`t:${t.id}`}>{t.name} ({billingLabel(t.pricingModel)})</option>)}</optgroup> : null}
             {past.data?.items.length ? <optgroup label="Copy a past proposal">{past.data.items.map((x) => <option key={x.id} value={`p:${x.id}`}>{x.number}, {x.title} ({x.client.name})</option>)}</optgroup> : null}
           </Select>}
         </Field>

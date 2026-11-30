@@ -35,7 +35,7 @@ describe('proposals', () => {
 
   it('seeds starter templates and creates a draft from one', async () => {
     const tpls = (await h.http().get('/templates').set(bearer(token)).expect(200)).body;
-    expect(tpls.filter((t: { kind: string }) => t.kind === 'PROPOSAL')).toHaveLength(3);
+    expect(tpls.filter((t: { kind: string }) => t.kind === 'PROPOSAL')).toHaveLength(4); // fixed price, milestones, hourly, monthly retainer
     expect(tpls.filter((t: { kind: string }) => t.kind === 'AGREEMENT')).toHaveLength(1);
 
     const p = await create();

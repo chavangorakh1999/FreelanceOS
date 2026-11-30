@@ -1,4 +1,4 @@
-import { MilestoneStatus, ProjectStatus, TaskPriority, TaskStatus, Visibility } from '@prisma/client';
+import { MilestoneStatus, ProjectStatus, TaskPriority, TaskStatus, Visibility, PricingModel } from '@prisma/client';
 import { Transform, Type } from 'class-transformer';
 import { IsBoolean, IsDate, IsEnum, IsOptional, IsString, IsUUID, IsIn, MaxLength, MinLength, ValidateIf } from 'class-validator';
 import { PageQuery } from '../common/pagination';
@@ -17,6 +17,8 @@ export class CreateProjectDto {
   @IsOptional() @IsString() @MaxLength(5000) description?: string;
   @IsOptional() @Type(() => Date) @IsDate() startDate?: Date;
   @IsOptional() @Type(() => Date) @IsDate() targetDate?: Date;
+  /** How the project is billed; taken from the accepted proposal when not given. */
+  @IsOptional() @IsEnum(PricingModel) billingModel?: PricingModel;
 }
 
 export class UpdateProjectDto {
@@ -26,6 +28,7 @@ export class UpdateProjectDto {
   @IsOptional() @Type(() => Date) @IsDate() startDate?: Date;
   @IsOptional() @Type(() => Date) @IsDate() targetDate?: Date;
   @IsOptional() @IsEnum(Visibility) visibility?: Visibility;
+  @IsOptional() @IsEnum(PricingModel) billingModel?: PricingModel;
 }
 
 export class ListProjectsQuery extends PageQuery {

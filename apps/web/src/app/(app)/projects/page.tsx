@@ -1,5 +1,6 @@
 'use client';
 
+import { BILLING_CHOICES } from '@/lib/billing';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -57,13 +58,13 @@ function ProjectsView() {
 function NewProjectDialog({ open, onClose, defaultClientId, defaultEngagementId, defaultProposalId }: { open: boolean; onClose: () => void; defaultClientId?: string; defaultEngagementId?: string; defaultProposalId?: string }) {
   const qc = useQueryClient();
   const router = useRouter();
-  const [f, setF] = useState({ clientId: defaultClientId ?? '', engagementId: defaultEngagementId ?? '', proposalId: defaultProposalId ?? '', name: '' });
+  const [f, setF] = useState({ clientId: defaultClientId ?? '', engagementId: defaultEngagementId ?? '', proposalId: defaultProposalId ?? '', name: '', billingModel: '' });
   const clientId = f.clientId || defaultClientId || '';
   const clients = useQuery({ queryKey: ['clients', 'picker'], queryFn: () => api<Paged<Client>>('/clients', { query: { pageSize: 100, status: 'ACTIVE' } }), enabled: open });
   const engagements = useQuery({ queryKey: ['engagements', { clientId }], queryFn: () => api<Paged<Engagement>>('/engagements', { query: { clientId } }), enabled: open && !!clientId });
   const proposals = useQuery({ queryKey: ['proposals', 'accepted', clientId], queryFn: () => api<Paged<ProposalSummary>>('/proposals', { query: { clientId, status: 'ACCEPTED', pageSize: 100 } }), enabled: open && !!clientId });
   const m = useMutation({
-    mutationFn: () => api<{ id: string }>('/projects', { body: { clientId, engagementId: f.engagementId || undefined, proposalId: f.proposalId || undefined, name: f.name || undefined } }),
+    mutationFn: () => api<{ id: string }>('/projects', { body: { clientId, engagementId: f.engagementId || undefined, proposalId: f.proposalId || undefined, name: f.name || undefined, billingModel: f.billingModel || undefined } }),
     onSuccess: (p) => { void qc.invalidateQueries({ queryKey: ['projects'] }); router.push(`/projects/${p.id}`); },
   });
   const err = m.error instanceof ApiError && m.error.code === 'VALIDATION_FAILED' ? new Error((m.error.details as string[]).join('. ')) : m.error;
@@ -77,6 +78,9 @@ function NewProjectDialog({ open, onClose, defaultClientId, defaultEngagementId,
         <Field label="Lead (optional)">{(id) => <Select id={id} value={f.engagementId} onChange={(e) => setF({ ...f, engagementId: e.target.value })} disabled={!clientId}><option value="">None</option>{engagements.data?.items.map((e) => <option key={e.id} value={e.id}>{e.title}</option>)}</Select>}</Field>
         <Field label="Accepted proposal (optional)" hint={picked ? 'The first scope draft is built from this proposal’s scope, deliverables, assumptions and exclusions.' : clientId && proposals.data?.items.length === 0 ? 'This client has no accepted proposals yet.' : undefined}>
           {(id, d) => <Select id={id} aria-describedby={d} value={f.proposalId} onChange={(e) => setF({ ...f, proposalId: e.target.value })} disabled={!clientId}><option value="">None</option>{proposals.data?.items.map((p) => <option key={p.id} value={p.id}>{p.number}, {p.title}</option>)}</Select>}
+        </Field>
+        <Field label="How will you bill it?" hint={f.billingModel ? `${BILLING_CHOICES.find((b) => b.value === f.billingModel)!.hint}. Proposals here start from a matching template.` : picked ? 'Taken from the accepted proposal.' : 'You can set it later; proposals then start from the fixed-price template.'}>
+          {(id, d) => <Select id={id} aria-describedby={d} value={f.billingModel} onChange={(e) => setF({ ...f, billingModel: e.target.value })}><option value="">{picked ? 'Same as the proposal' : 'Decide later'}</option>{BILLING_CHOICES.map((b) => <option key={b.value} value={b.value}>{b.label}</option>)}</Select>}
         </Field>
         <Field label="Project name" hint="Defaults to the lead or proposal title.">{(id, d) => <Input id={id} aria-describedby={d} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />}</Field>
         <ErrorNote error={err} />

@@ -28,7 +28,7 @@ const ok = (m) => console.log('✓ ' + m);
   const s = snapshot(); // counted from the lead page
   await p.getByRole('button', { name: 'Start project' }).click(); await p.waitForURL(/tab=proposals/);
   await p.getByRole('button', { name: 'New proposal' }).first().click();
-  const nd = p.locator('dialog[open]'); await nd.getByLabel('Start from').selectOption({ label: 'Billing portal package' });
+  const nd = p.locator('dialog[open]'); await nd.getByLabel('Start from').selectOption(await nd.getByLabel('Start from').locator('option[value^="t:"]', { hasText: 'Billing portal package' }).first().getAttribute('value'));
   await nd.getByRole('button', { name: 'Create proposal' }).click(); await p.waitForURL(/proposals\/[0-9a-f-]{36}$/);
   const effort = since(s);
   await p.getByLabel(/^Line \d+ description$/).first().waitFor({ timeout: 10000 }).catch(() => {});
