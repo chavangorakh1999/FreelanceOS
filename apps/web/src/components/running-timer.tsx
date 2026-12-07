@@ -14,11 +14,11 @@ export function RunningTimer() {
   const elapsed = useElapsed(q.data?.runningSince);
   if (!q.data) return null;
   return (
-    <div className="flex h-10 items-center gap-2 rounded-control border border-line bg-card pl-3 pr-1 text-sm shadow-card">
-      <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-accent" />
-      <Link href={`/projects/${q.data.project.id}?tab=time`} className="fig hover:underline" title={`Timer on ${q.data.project.name}`}>{elapsed}</Link>
-      <span className="hidden max-w-40 truncate text-muted lg:inline">{q.data.project.name}</span>
-      <button type="button" aria-label="Stop timer" disabled={stop.isPending} onClick={() => stop.mutate(q.data!.id)} className="flex size-8 items-center justify-center rounded-[6px] text-ink-2 hover:bg-paper-3 hover:text-ink"><Square size={14} aria-hidden="true" /></button>
+    <div className="glow-lilac flex h-10 items-center gap-2 rounded-full pl-3.5 pr-1 text-sm">
+      <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-lilac-ink" />
+      <Link href={`/projects/${q.data.project.id}?tab=time`} className="fig font-semibold hover:underline" title={`Timer on ${q.data.project.name}`}>{elapsed}</Link>
+      <span className="hidden max-w-40 truncate text-ink-2 xl:inline">{q.data.project.name}</span>
+      <button type="button" aria-label="Stop timer" disabled={stop.isPending} onClick={() => stop.mutate(q.data!.id)} className="tag-urgent flex size-8 items-center justify-center rounded-full"><Square size={12} fill="currentColor" aria-hidden="true" /></button>
     </div>
   );
 }

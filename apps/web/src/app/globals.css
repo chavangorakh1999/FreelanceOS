@@ -1,65 +1,125 @@
-/* Hallmark · shape: app screen · genre: modern-minimal · theme: Coral (deal 2/3, seed freelancer-business-app-clients-b24b·1110a896·2026-11-14·r0) · redesign: full
- * nav: sidebar kept (more than seven destinations), collapses to a menu · signature: the settled state pressed into the stock (paid, signed, accepted) · states: loading, empty, error, full
- * axes: light/grotesk-sans/warm · posture: restrained · contrast: pass · v2.0.0 */
-/* Hallmark · pre-emit critique: P4 H3 E4 S4 R3 V4 · weakest: H, the dashboard still reads as figures first, so it now leads with what is owed and uses a ruled ledger instead of tiles */
+/* FreelanceOS design system v2: soft surfaces, white rounded cards, one glossy black pill for what is current or next.
+ * Source of truth: apps/web/design/tokens.json (published as the FreelanceOS design system); tokens.css is generated from it.
+ * The app's older semantic names (paper, accent, stat, ok/warn/info…) are mapped onto the new tokens so every screen follows. */
 @import "tailwindcss";
-@import "@fontsource/geist-mono/400.css";
+@import "@fontsource-variable/geist";
 @import "./tokens.css";
 @import "./base.css" layer(base);
 
-/* The app's semantic names, mapped onto Coral's tokens so every screen takes the new system at once. */
 @theme {
-  --font-sans: var(--font-body);
-  --color-shell: var(--color-paper-2);
-  --color-panel: var(--color-paper);
-  --color-card: var(--color-cotton);
-  --color-stat: var(--color-paper-2);
-  --color-line: var(--color-rule);
-  --color-line-strong: var(--color-rule-2);
-  --color-accent: var(--color-accent-2);
-  --color-accent-hover: oklch(46% 0.16 29);
-  --color-accent-soft: oklch(95.5% 0.025 35);
-  --color-accent-ink: oklch(42% 0.13 30);
-  /* Positive states (active, signed, applied, approved) read as settled, never as an alarm: a quiet sage, not the coral. */
-  --color-ok-soft: oklch(94.5% 0.03 150);
-  --color-ok-ink: oklch(40% 0.08 150);
-  --color-warn-soft: oklch(95.5% 0.04 80);
-  --color-warn-ink: oklch(42% 0.09 65);
-  --color-info-soft: var(--color-paper-3);
-  --color-info-ink: var(--color-ink-2);
-  --color-danger: oklch(48% 0.17 27);
-  --color-danger-soft: oklch(95% 0.03 25);
-  --radius-control: 8px;
-  --radius-card: 10px;
-  --radius-stat: 8px;
+  --font-sans: "Geist Variable", Geist, ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-sans);
+  --font-body: var(--font-sans);
+  --font-outlier: var(--font-sans);
+
+  /* The system's own names */
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-card: var(--card);
+  --color-sunken: var(--sunken);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-muted: var(--muted);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-ink: var(--primary-ink);
+  --color-focus: var(--focus);
+  --color-lilac-50: var(--lilac-50);
+  --color-lilac-100: var(--lilac-100);
+  --color-lilac-300: var(--lilac-300);
+  --color-lilac-ink: var(--lilac-ink);
+  --color-rose-50: var(--rose-50);
+  --color-rose-300: var(--rose-300);
+  --color-rose-ink: var(--rose-ink);
+  --color-amber-50: var(--amber-50);
+  --color-amber-300: var(--amber-300);
+  --color-amber-ink: var(--amber-ink);
+  --color-mint-50: var(--mint-50);
+  --color-mint-ink: var(--mint-ink);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-50);
+
+  /* Older names, kept so every screen takes the new system at once */
+  --color-shell: var(--card);
+  --color-panel: var(--surface);
+  --color-paper: var(--surface);
+  --color-paper-2: var(--sunken);
+  --color-paper-3: var(--line);
+  --color-stat: var(--sunken);
+  --color-rule: var(--line);
+  --color-rule-2: var(--line-strong);
+  --color-cotton: var(--card);
+  --color-print: var(--ink);
+  --color-board: var(--primary);
+  --color-board-type: var(--primary-ink);
+  --color-accent: var(--lilac-ink);
+  --color-accent-hover: var(--focus);
+  --color-accent-soft: var(--lilac-50);
+  --color-accent-ink: var(--lilac-ink);
+  --color-ok-soft: var(--mint-50);
+  --color-ok-ink: var(--mint-ink);
+  --color-warn-soft: var(--amber-50);
+  --color-warn-ink: var(--amber-ink);
+  --color-info-soft: var(--lilac-50);
+  --color-info-ink: var(--lilac-ink);
+  --color-paid: var(--mint-ink);
+
+  --radius-control: var(--radius-md);
+  --radius-card: var(--radius-lg);
+  --radius-stat: 18px;
+  --radius-frame: var(--radius-xl);
+  --shadow-card: var(--shadow-card);
+  --shadow-pop: var(--shadow-pop);
+  --shadow-pill: var(--shadow-pill);
+  --tracking-display: -0.03em;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-html { background: var(--color-panel); }
-body { font-size: var(--text-sm); line-height: 1.5; background: var(--color-panel); }
-.fig { font-family: var(--font-outlier); font-variant-numeric: tabular-nums; }
+:root {
+  --dur-micro: 120ms; --dur-short: 220ms;
+  /* Older shadow names used by a few screens */
+  --edge-stock: var(--shadow-card);
+  --cast-stock: var(--shadow-card);
+  --cast-stock-lift: var(--shadow-pop);
+  --press-groove: inset 0 0 0 1px var(--line);
+}
 
-/* Letterpress controls: a card of stock with a lit top edge; the primary is the ink board. */
-.btn-card { background: var(--color-cotton); color: var(--color-print); text-shadow: 0.5px 0.75px 0 var(--color-cotton); box-shadow: var(--edge-stock), 4px 3px 6px -4px oklch(var(--shade) / 0.3); transition: transform var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out); }
-.btn-card:hover:not(:disabled) { transform: translateY(-1px); box-shadow: var(--edge-stock), var(--cast-stock-lift); }
-.btn-card:active:not(:disabled) { transform: translateY(1px); }
-.btn-ink { background: var(--color-board); color: var(--color-board-type); text-shadow: 0 -0.75px 0 var(--color-ink); transition: transform var(--dur-micro) var(--ease-out), background-color var(--dur-micro); }
-.btn-ink:hover:not(:disabled) { background: var(--color-ink-2); transform: translateY(-1px); }
-.btn-ink:active:not(:disabled) { transform: translateY(1px); }
+html { background: var(--surface); }
+body { font-size: 14px; line-height: 1.5; background: var(--surface); color: var(--ink); font-family: var(--font-sans); }
+.fig { font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
 
-/* The signature: what is settled is pressed into the page in ink, slightly off true. */
-.pressed { display: inline-block; font-weight: 600; letter-spacing: -0.01em; color: var(--color-paid); transform: rotate(-2deg); text-shadow: 0.6px 0.8px 0 oklch(var(--lit) / 0.9), -0.4px -0.4px 0 oklch(var(--shade) / 0.18); padding-inline: var(--space-3xs); opacity: 0.94; }
+/* The glossy primary pill and the white secondary pill (the system's Button). */
+.btn-ink { background: linear-gradient(180deg, var(--primary-hover), var(--primary)); color: var(--primary-ink); box-shadow: var(--shadow-pill); transition: transform var(--dur-micro) var(--ease-out), background var(--dur-micro); }
+.btn-ink:hover:not(:disabled) { background: var(--primary-hover); transform: translateY(-1px); }
+.btn-ink:active:not(:disabled) { transform: translateY(0); }
+.btn-card { background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-strong); transition: background-color var(--dur-micro); }
+.btn-card:hover:not(:disabled) { background: var(--sunken); }
 
-dialog::backdrop { background: oklch(var(--deep) / 0.45); }
-dialog { background: var(--color-cotton); color: var(--color-print); }
+/* Gradient tags and widgets: only for Urgent, Due, low priority, and at most two widgets per screen. */
+.tag-urgent { background: linear-gradient(135deg, var(--urgent-from), var(--urgent-to)); color: var(--on-gradient); }
+.tag-due { background: linear-gradient(135deg, var(--due-from), var(--due-to)); color: var(--on-gradient); }
+.tag-calm { background: linear-gradient(135deg, var(--calm-from), var(--calm-to)); color: var(--calm-ink); }
+.glow-lilac { background: linear-gradient(160deg, var(--glow-lilac-from), var(--glow-lilac-to)); color: var(--ink); }
+.glow-rose { background: linear-gradient(160deg, var(--glow-rose-from), var(--glow-rose-to)); color: var(--ink); }
+.glow-amber { background: linear-gradient(160deg, var(--glow-amber-from), var(--glow-amber-to)); color: var(--ink); }
+.hatch { background: repeating-linear-gradient(135deg, var(--sunken) 0 4px, transparent 4px 8px); }
 
-/* No default scrollbars: scroll areas get a thin quiet track, and strips that scroll sideways hide it entirely. */
-* { scrollbar-width: thin; scrollbar-color: var(--color-rule-2) transparent; }
+/* Settled states (paid, signed, accepted): calm mint, set a little heavier. */
+.pressed { display: inline-flex; align-items: center; gap: var(--space-1); padding: var(--space-1) var(--space-3); border-radius: 999px; background: var(--mint-50); color: var(--mint-ink); font-weight: 600; font-size: 12px; }
+
+dialog::backdrop { background: var(--scrim); backdrop-filter: blur(2px); }
+dialog { background: var(--card); color: var(--ink); }
+
+/* Quiet scrollbars; sideways strips hide theirs. */
+* { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
 *::-webkit-scrollbar { width: 8px; height: 8px; }
-*::-webkit-scrollbar-thumb { background: var(--color-rule-2); border-radius: 8px; }
+*::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 8px; }
 *::-webkit-scrollbar-track { background: transparent; }
 .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 
-/* Segmented choice: a groove pressed into the stock with a card riding in it. */
-.groove { background: var(--color-paper-2); box-shadow: var(--press-groove); }
-.groove-on { background: var(--color-cotton); color: var(--color-print); box-shadow: var(--edge-stock); }
+/* Segmented choice: a sunken track with the chosen option as a white pill. */
+.groove { background: var(--sunken); box-shadow: inset 0 0 0 1px var(--line); }
+.groove-on { background: var(--card); color: var(--ink); box-shadow: var(--shadow-card); }

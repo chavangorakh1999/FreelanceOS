@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Bell, Files, FileSignature, FileText, FolderKanban, Home, LogOut, Receipt, UserRound } from 'lucide-react';
 import Link from 'next/link';
+import { tabPill } from '@/components/ui';
 import { usePathname } from 'next/navigation';
 import { papi, portalBlobUrl } from '@/lib/portal-api';
 import { usePortalAuth, usePortalMe } from '@/lib/portal-auth';
@@ -35,19 +36,19 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
             <div className="min-w-0 leading-tight"><div className="truncate font-semibold">{me.businessName}</div><div className="truncate text-[13px] text-muted">for {me.organization.name}</div></div>
           </div>
           <div className="flex shrink-0 items-center gap-1">
-            <Link href="/portal/notifications" aria-label={count ? `Notifications, ${count} unread` : 'Notifications'} className="relative flex size-10 items-center justify-center rounded-control hover:bg-black/5">
+            <Link href="/portal/notifications" aria-label={count ? `Notifications, ${count} unread` : 'Notifications'} className="relative flex size-10 items-center justify-center rounded-full hover:bg-sunken">
               <Bell {...ICON} />{count > 0 && <span aria-hidden="true" className="absolute right-1.5 top-1.5 flex min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-semibold text-white">{count > 9 ? '9+' : count}</span>}
             </Link>
-            <Link href="/portal/account" aria-label="Your account" className="flex size-10 items-center justify-center rounded-control hover:bg-black/5"><UserRound {...ICON} /></Link>
-            <button type="button" onClick={() => void logout()} aria-label="Sign out" className="flex size-10 items-center justify-center rounded-control hover:bg-black/5"><LogOut {...ICON} /></button>
+            <Link href="/portal/account" aria-label="Your account" className="flex size-10 items-center justify-center rounded-full hover:bg-sunken"><UserRound {...ICON} /></Link>
+            <button type="button" onClick={() => void logout()} aria-label="Sign out" className="flex size-10 items-center justify-center rounded-full hover:bg-sunken"><LogOut {...ICON} /></button>
           </div>
         </div>
         {/* From sm up the sections sit under the header as tabs; on a phone they move to a bar at the thumb. */}
         <nav aria-label="Portal" className="mx-auto hidden w-full max-w-[1040px] px-2 sm:block sm:px-4">
-          <ul className="flex gap-1">
+          <ul className="flex flex-wrap gap-2 pb-3">
             {NAV.map(({ label, href, icon: Icon, exact }) => (
               <li key={href}><Link href={href} aria-current={isActive(href, exact) ? 'page' : undefined}
-                className={`-mb-px flex h-11 items-center gap-2 border-b-2 px-3.5 text-sm font-medium ${isActive(href, exact) ? 'border-accent text-ink' : 'border-transparent text-muted hover:text-ink'}`}><Icon {...ICON} size={16} />{label}</Link></li>
+                className={tabPill(isActive(href, exact))}><Icon {...ICON} size={16} />{label}</Link></li>
             ))}
           </ul>
         </nav>

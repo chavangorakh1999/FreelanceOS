@@ -16,7 +16,7 @@ import { TimeTab } from '@/components/project/time-tab';
 import { AgreementsTab, InvoicesTab, NextStep, ProposalsTab } from '@/components/project/records-tabs';
 import { ClientAccessCard } from '@/components/project/client-access';
 import { ProjectBadge, ScopeBadge } from '@/components/status';
-import { Button, Card, Dialog, ErrorNote, PageHeader, Select, Spinner, Stat } from '@/components/ui';
+import { Button, Card, Dialog, ErrorNote, PageHeader, Select, Spinner, Stat, Chip, tabList, tabPill } from '@/components/ui';
 import { api, ProjectDetail, ProjectStatus, unlessNotFound } from '@/lib/api';
 import { fmtDate } from '@/lib/format';
 import type { CommentItem } from '@/lib/portal-api';
@@ -63,15 +63,15 @@ function ProjectView() {
             <option value="">Change status…</option>{NEXT[p.status].map((s) => <option key={s} value={s}>{label(s)}</option>)}</Select>}</div>} />
       {closed && <p className="rounded-control bg-stat px-4 py-3 text-ink-2">This project is {p.status.toLowerCase()}. Everything is preserved and read-only.</p>}
 
-      <div role="tablist" aria-label="Project sections" className="-mt-2 flex gap-1 overflow-x-auto border-b border-line no-scrollbar">
+      <div role="tablist" aria-label="Project sections" className={tabList}>
         {SECTIONS.map(([k, name]) => {
           const on = sectionOf(tab) === k;
           // Deal opens where the project is: the proposal until there is an agreed scope, then the scope.
           const target: Tab = k === 'deal' ? (p.openChangeRequests > 0 ? 'changes' : p.baseline ? 'scope' : 'proposals') : k;
           return (
             <button key={k} role="tab" type="button" aria-selected={on} onClick={() => go(target)}
-              className={`-mb-px h-11 border-b-2 px-4 text-sm font-medium ${on ? 'border-accent text-ink' : 'border-transparent text-muted hover:text-ink'}`}>
-              {name}{k === 'deal' && p.openChangeRequests > 0 && <span className="ml-2 rounded-full bg-warn-soft px-2 py-0.5 text-xs text-warn-ink">{p.openChangeRequests}</span>}
+              className={tabPill(on)}>
+              {name}{k === 'deal' && p.openChangeRequests > 0 && <Chip n={p.openChangeRequests} on={on} label={`${p.openChangeRequests} open change requests`} />}
             </button>);
         })}
       </div>

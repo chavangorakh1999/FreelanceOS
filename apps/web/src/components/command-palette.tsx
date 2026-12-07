@@ -52,11 +52,11 @@ export function CommandPalette() {
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-label="Search" className="flex h-9 w-9 items-center justify-center gap-2 rounded-control border border-line bg-card px-0 text-sm text-muted hover:border-line-strong md:w-64 md:justify-start md:px-3">
-        <Search size={16} aria-hidden="true" /><span className="hidden flex-1 text-left md:inline">Search</span><kbd className="hidden rounded border border-line px-1.5 text-[11px] font-medium md:inline">⌘K</kbd>
+      <button type="button" onClick={() => setOpen(true)} aria-label="Search" className="flex size-10 items-center justify-center gap-2.5 rounded-full bg-card px-0 text-sm text-muted shadow-[inset_0_0_0_1px_var(--line)] transition-colors hover:text-ink md:h-11 md:w-[min(420px,36vw)] md:justify-start md:pl-4 md:pr-1.5">
+        <Search size={16} aria-hidden="true" /><span className="hidden flex-1 text-left md:inline">Search here…</span><kbd className="hidden h-8 items-center rounded-full bg-sunken px-3 text-[11px] font-medium text-ink-2 md:inline-flex">⌘ K</kbd>
       </button>
       <dialog ref={dialog} aria-label="Search" onClose={() => setOpen(false)} onClick={(e) => { if (e.target === dialog.current) setOpen(false); }}
-        className="mx-auto mt-[12vh] w-[min(640px,calc(100vw-32px))] rounded-card border border-line p-0 shadow-[var(--cast-stock-lift)]">
+        className="mx-auto mt-[12vh] w-[min(640px,calc(100vw-32px))] rounded-card border-0 bg-card p-0 text-ink shadow-pop">
         <div className="flex items-center gap-3 border-b border-line px-4">
           <Search size={18} aria-hidden="true" className="shrink-0 text-muted" />
           <input ref={input} role="combobox" aria-label="Search everything" aria-expanded="true" aria-controls={listId} aria-activedescendant={hits.length ? optionId(active) : undefined} aria-autocomplete="list"

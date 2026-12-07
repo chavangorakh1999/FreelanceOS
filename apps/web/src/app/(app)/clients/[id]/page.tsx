@@ -7,7 +7,7 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { ClientDeals, ClientMoney, ClientProjects } from '@/components/client-records';
 import { DocumentsPanel } from '@/components/documents/panel';
-import { Badge, Button, Card, Dialog, EmptyState, ErrorNote, Field, Input, PageHeader, Select, Spinner, Table, Td, Textarea, Th, btnPrimary, btnSecondary, RowLink } from '@/components/ui';
+import { Badge, Button, Card, Dialog, EmptyState, ErrorNote, Field, Input, PageHeader, Select, Spinner, Table, Td, Textarea, Th, btnPrimary, btnSecondary, RowLink, tabList, tabPill } from '@/components/ui';
 import { DevInviteLink, PortalAccessCard } from '@/components/portal-access';
 import { api, Client, Engagement, Paged, unlessNotFound } from '@/lib/api';
 import { fmtDateTime, fmtMoney } from '@/lib/format';
@@ -56,10 +56,10 @@ function ClientDetail() {
       {archived && <Badge tone="warn">Archived, restore to edit or create leads. History is preserved.</Badge>}
       <ErrorNote error={archive.error ?? primary.error ?? archiveContact.error} />
 
-      <div role="tablist" aria-label="Client sections" className="-mt-2 flex gap-1 overflow-x-auto border-b border-line no-scrollbar">
+      <div role="tablist" aria-label="Client sections" className={tabList}>
         {TABS.map(([k, name]) => (
           <button key={k} role="tab" type="button" aria-selected={tab === k} onClick={() => router.replace(`/clients/${id}${k === 'overview' ? '' : `?tab=${k}`}`)}
-            className={`-mb-px h-11 shrink-0 border-b-2 px-4 text-sm font-medium ${tab === k ? 'border-accent text-ink' : 'border-transparent text-muted hover:text-ink'}`}>{name}</button>
+            className={tabPill(tab === k)}>{name}</button>
         ))}
       </div>
       {tab === 'deals' && <ClientDeals clientId={id} archived={archived} />}

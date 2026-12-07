@@ -1,8 +1,8 @@
 'use client';
 
 import {
-  Activity, Bell, CalendarDays, FolderKanban, Funnel, Home, LogOut, Menu,
-  PanelLeftClose, PanelLeftOpen, Receipt, Settings, X, type LucideIcon,
+  Activity, Bell, CalendarDays, ChevronsUpDown, FolderKanban, Funnel, Home, LogOut, Menu,
+  PanelLeftClose, PanelLeftOpen, Plus, Receipt, Settings, X, type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -12,27 +12,25 @@ import { CommandPalette } from '@/components/command-palette';
 import { CreateMenu } from '@/components/create-menu';
 import { RunningTimer } from '@/components/running-timer';
 import { CrumbsProvider, CrumbTrail } from '@/components/crumbs';
-import { btnSecondary } from '@/components/ui';
-import { api } from '@/lib/api';
+import { ThemeToggle } from '@/components/theme-toggle';
+import { Avatar, Chip, IconButton } from '@/components/ui';
+import { api, Paged, ProjectSummary } from '@/lib/api';
 import { useAuth, useMe } from '@/lib/auth';
 
-interface Item { label: string; href?: string; icon: LucideIcon }
+interface Item { label: string; href: string; icon: LucideIcon }
 /**
  * Leads (with the clients they come from) stay on their own; everything after a lead (proposals, agreements, scope, changes, work, invoices, files) lives
  * inside its project, so nothing has to be tagged with a project. Cross-project views are kept to money and dates.
  */
-const GROUPS: { title?: string; items: Item[] }[] = [
-  { items: [{ label: 'Overview', href: '/dashboard', icon: Home }, { label: 'Notifications', href: '/notifications', icon: Bell }] },
-  { title: 'Work', items: [
-    { label: 'Leads', href: '/engagements', icon: Funnel },
-    { label: 'Projects', href: '/projects', icon: FolderKanban },
-  ] },
-  { title: 'Business', items: [
-    { label: 'Calendar', href: '/calendar', icon: CalendarDays },
-    { label: 'Finance', href: '/finance', icon: Receipt },
-    { label: 'Activity', href: '/activity', icon: Activity },
-    { label: 'Settings', href: '/settings', icon: Settings },
-  ] },
+const MENU: Item[] = [
+  { label: 'Overview', href: '/dashboard', icon: Home },
+  { label: 'Notifications', href: '/notifications', icon: Bell },
+  { label: 'Leads', href: '/engagements', icon: Funnel },
+  { label: 'Projects', href: '/projects', icon: FolderKanban },
+  { label: 'Calendar', href: '/calendar', icon: CalendarDays },
+  { label: 'Finance', href: '/finance', icon: Receipt },
+  { label: 'Activity', href: '/activity', icon: Activity },
+  { label: 'Settings', href: '/settings', icon: Settings },
 ];
 
 const ICON = { size: 18, strokeWidth: 1.75, 'aria-hidden': true } as const;
@@ -42,12 +40,14 @@ const navPath = (path: string) => HOME_OF.find(([re]) => re.test(path))?.[1] ?? 
 
 function Logo() {
   return (
-    <div className="flex min-w-0 items-center gap-2.5">
-      <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-board text-[13px] font-semibold text-board-type">F</span>
-      <span className="truncate text-[17px] font-semibold tracking-tight">FreelanceOS</span>
-    </div>
+    <Link href="/dashboard" className="flex min-w-0 items-center gap-2.5 rounded-full">
+      <span aria-hidden="true" className="btn-ink flex size-9 shrink-0 items-center justify-center rounded-full text-[15px] font-semibold">F</span>
+      <span className="truncate text-[17px] font-semibold tracking-[-0.02em]">FreelanceOS</span>
+    </Link>
   );
 }
+
+const sectionLabel = 'px-3 pb-1.5 pt-4 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
@@ -61,76 +61,93 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => setMenuOpen(false), [path]);
   const unread = useQuery({ queryKey: ['notifications-unread'], queryFn: () => api<{ count: number }>('/notifications/unread-count'), refetchInterval: 60_000 });
   const count = unread.data?.count ?? 0;
-  const section = GROUPS.flatMap((g) => g.items).find((i) => i.href && (navPath(path) === i.href || navPath(path).startsWith(i.href + '/')))?.label;
-  const initials = me.user.name.split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
+  // The workspace's live projects, one click from anywhere (like a team's ongoing projects).
+  const projects = useQuery({ queryKey: ['projects', 'sidebar'], queryFn: () => api<Paged<ProjectSummary>>('/projects', { query: { pageSize: 20 } }) });
+  const live = (projects.data?.items ?? []).filter((p) => p.status !== 'COMPLETED' && p.status !== 'CANCELLED').slice(0, 5);
+  const section = MENU.find((i) => navPath(path) === i.href || navPath(path).startsWith(i.href + '/'))?.label;
+  const C = 'lg:group-data-[collapsed]/nav'; // collapsed-rail variant prefix
 
   return (
-    <div className="flex min-h-screen flex-col bg-panel lg:flex-row">
-      {/* Below lg the sidebar becomes a top bar with a menu, so content is never pushed down the page. */}
-      <div className="flex items-center justify-between border-b border-line bg-shell px-4 py-2.5 lg:hidden">
-        <Logo />
-        <button type="button" aria-expanded={menuOpen} aria-controls="primary-nav" onClick={() => setMenuOpen((o) => !o)} className={`${btnSecondary} px-3.5`}>
-          {menuOpen ? <X {...ICON} /> : <Menu {...ICON} />}Menu
-        </button>
-      </div>
+    <div className="min-h-screen bg-canvas lg:p-3">
+      <div className="flex min-h-screen flex-col bg-surface lg:min-h-[calc(100vh-24px)] lg:rounded-frame lg:shadow-card">
+        {/* Top bar: logo over the sidebar, search in the middle, theme and the global actions on the right. */}
+        <header className="sticky top-0 z-[200] flex h-[68px] items-center gap-3 border-b border-line bg-surface/90 px-4 backdrop-blur-md sm:px-5 lg:static lg:rounded-t-frame lg:border-0 lg:bg-transparent lg:px-4 lg:pt-1 lg:backdrop-blur-none">
+          <div className={`flex min-w-0 items-center gap-2 lg:w-[248px] lg:shrink-0 ${collapsed ? 'lg:w-auto' : ''}`}>
+            <span className={collapsed ? 'lg:hidden' : ''}><Logo /></span>
+            <IconButton label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} tone="plain" onClick={toggle} className="ml-auto hidden lg:flex">
+              {collapsed ? <PanelLeftOpen {...ICON} /> : <PanelLeftClose {...ICON} />}
+            </IconButton>
+          </div>
+          <div className="flex min-w-0 flex-1 items-center justify-end gap-2 md:justify-between">
+            <CommandPalette />
+            <div className="flex shrink-0 items-center gap-2">
+              <RunningTimer />
+              <span className="hidden sm:block"><ThemeToggle /></span>
+              <CreateMenu />
+              <button type="button" aria-expanded={menuOpen} aria-controls="primary-nav" aria-label="Menu" onClick={() => setMenuOpen((o) => !o)} className="flex size-10 items-center justify-center rounded-full bg-sunken text-ink-2 lg:hidden">
+                {menuOpen ? <X {...ICON} /> : <Menu {...ICON} />}
+              </button>
+            </div>
+          </div>
+        </header>
 
-      <nav id="primary-nav" aria-label="Workspace"
-        data-collapsed={collapsed || undefined}
-        className={`${menuOpen ? 'flex' : 'hidden'} group/nav no-scrollbar shrink-0 flex-col gap-1 border-line bg-shell px-3 pb-3 pt-3 lg:sticky lg:top-0 lg:flex lg:h-screen lg:overflow-y-auto lg:overscroll-contain lg:border-r lg:pt-4 ${collapsed ? 'lg:w-[68px]' : 'lg:w-[248px]'}`}>
-        <div className="hidden items-center justify-between gap-2 px-2 pb-1 lg:flex lg:group-data-[collapsed]/nav:justify-center lg:group-data-[collapsed]/nav:px-0">
-          <span className="lg:group-data-[collapsed]/nav:hidden"><Logo /></span>
-          <button type="button" onClick={toggle} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} className="flex size-8 shrink-0 items-center justify-center rounded-control text-ink-2 hover:bg-paper-3 hover:text-ink">
-            {collapsed ? <PanelLeftOpen {...ICON} /> : <PanelLeftClose {...ICON} />}
-          </button>
-        </div>
-        <div className="px-2 pb-3 text-[13px] text-muted lg:pt-0 lg:group-data-[collapsed]/nav:hidden">{me.workspace.name}</div>
+        <div className="flex min-w-0 flex-1 flex-col gap-3 lg:flex-row lg:items-start lg:px-3 lg:pb-3">
+          <nav id="primary-nav" aria-label="Workspace" data-collapsed={collapsed || undefined}
+            className={`${menuOpen ? 'flex' : 'hidden'} group/nav no-scrollbar mx-3 mt-3 shrink-0 flex-col gap-0.5 rounded-card bg-card p-3 shadow-card lg:sticky lg:top-3 lg:mx-0 lg:mt-0 lg:flex lg:max-h-[calc(100vh-110px)] lg:overflow-y-auto lg:overscroll-contain ${collapsed ? 'lg:w-[72px]' : 'lg:w-[260px]'}`}>
+            {/* The workspace, like a team switcher: whose business this is. */}
+            <div className={`mb-1 flex items-center gap-3 rounded-[18px] bg-sunken p-2.5 ${C}:justify-center ${C}:bg-transparent ${C}:p-0`}>
+              <span aria-hidden="true" className="btn-ink flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold">{me.workspace.name.slice(0, 1).toUpperCase()}</span>
+              <div className={`min-w-0 flex-1 leading-tight ${C}:hidden`}><div className="truncate text-sm font-semibold">{me.workspace.name}</div><div className="truncate text-[12px] text-muted">{me.workspace.defaultCurrency} workspace</div></div>
+              <Link href="/settings" aria-label="Workspace settings" title="Workspace settings" className={`flex size-7 items-center justify-center rounded-full text-muted hover:bg-card hover:text-ink ${C}:hidden`}><ChevronsUpDown size={15} aria-hidden="true" /></Link>
+            </div>
 
-        {GROUPS.map((g, gi) => (
-          <div key={gi} className="flex flex-col gap-0.5">
-            {g.title && <div className="px-3 pb-1 pt-4 text-[13px] font-medium text-muted lg:group-data-[collapsed]/nav:hidden">{g.title}</div>}
-            {g.title && gi > 0 && <div aria-hidden="true" className="mx-3 my-2 hidden border-t border-line lg:group-data-[collapsed]/nav:block" />}
-            {g.items.map(({ label, href, icon: Icon }) => {
-              const active = href ? navPath(path) === href || navPath(path).startsWith(href + '/') : false;
-              const row = 'relative flex h-9 items-center gap-3 rounded-control px-3 text-sm';
-              if (!href) {
-                return (
-                  <span key={label} aria-disabled="true" title={`${label} (soon)`} className={`${row} cursor-not-allowed text-muted/75 lg:group-data-[collapsed]/nav:justify-center`}>
-                    <Icon {...ICON} /><span className="lg:group-data-[collapsed]/nav:sr-only">{label}</span><span className="ml-auto rounded-md bg-paper-3 px-1.5 text-[11px] font-medium text-ink-2 lg:group-data-[collapsed]/nav:hidden">Soon</span>
-                  </span>
-                );
-              }
+            <div className={`${sectionLabel} ${C}:sr-only`}>Menu</div>
+            {MENU.map(({ label, href, icon: Icon }) => {
+              const active = navPath(path) === href || navPath(path).startsWith(href + '/');
               return (
                 <Link key={label} href={href} aria-current={active ? 'page' : undefined} title={collapsed ? label : undefined}
-                  className={`${row} lg:group-data-[collapsed]/nav:justify-center ${active ? 'bg-card font-medium text-ink shadow-[var(--edge-stock)]' : 'text-ink-2 hover:bg-paper-3 hover:text-ink'}`}>
-                  {active && <span aria-hidden="true" className="absolute inset-y-2 left-0 w-[3px] rounded-r-sm bg-accent" />}
-                  <Icon {...ICON} /><span className="lg:group-data-[collapsed]/nav:sr-only">{label}</span>
-                  {href === '/notifications' && count > 0 && <span className="ml-auto flex lg:group-data-[collapsed]/nav:absolute lg:group-data-[collapsed]/nav:right-1 lg:group-data-[collapsed]/nav:top-0.5 lg:group-data-[collapsed]/nav:ml-0 min-w-5 items-center justify-center rounded-full bg-accent px-1.5 text-[11px] font-semibold text-white"><span className="sr-only">{count} unread</span><span aria-hidden="true">{count > 99 ? '99+' : count}</span></span>}
+                  className={`relative flex h-10 shrink-0 items-center gap-3 rounded-full px-3.5 text-sm font-medium transition-colors ${C}:justify-center ${C}:px-0 ${active ? 'btn-ink' : 'text-ink-2 hover:bg-sunken hover:text-ink'}`}>
+                  <Icon {...ICON} /><span className={`${C}:sr-only`}>{label}</span>
+                  {href === '/notifications' && count > 0 && <span className={`ml-auto ${C}:absolute ${C}:right-1 ${C}:top-0`}><Chip n={count} on={active} label={`${count} unread`} /></span>}
                 </Link>
               );
             })}
-          </div>
-        ))}
 
-        {/* The person and the way out live together at the foot, where every product puts them. */}
-        <div className="sticky bottom-0 -mx-3 -mb-3 mt-auto flex items-center gap-3 border-t border-line bg-shell px-5 pb-3 pt-3 lg:group-data-[collapsed]/nav:flex-col lg:group-data-[collapsed]/nav:px-2">
-          <span aria-hidden="true" title={me.user.name} className="flex size-8 shrink-0 items-center justify-center rounded-full bg-paper-3 text-xs font-semibold">{initials}</span>
-          <div className="min-w-0 flex-1 leading-tight lg:group-data-[collapsed]/nav:hidden"><div className="truncate text-sm font-medium">{me.user.name}</div><div className="truncate text-[12px] text-muted">{me.user.email}</div></div>
-          <button type="button" onClick={() => void logout()} aria-label="Sign out" title="Sign out" className="flex size-9 shrink-0 items-center justify-center rounded-control text-ink-2 hover:bg-paper-3 hover:text-ink"><LogOut {...ICON} /></button>
-        </div>
-      </nav>
-
-      <CrumbsProvider>
-        <div className="flex min-w-0 flex-1 flex-col">
-          {/* PRD §11.2: a compact top header with where you are and the global actions. */}
-          <header className="sticky top-0 z-[200] border-b border-line bg-panel/90 backdrop-blur-sm">
-            <div className="mx-auto flex h-14 w-full max-w-[1280px] items-center justify-between gap-4 px-5 sm:px-8 lg:px-10">
-              <CrumbTrail fallback={section ? [{ label: section }] : []} />
-              <div className="flex shrink-0 items-center gap-2"><RunningTimer /><CommandPalette /><CreateMenu /></div>
+            <div className={`flex items-center justify-between ${C}:hidden`}>
+              <div className={sectionLabel}>Workspace</div>
+              <Link href="/projects?new=1" aria-label="New project" title="New project" className="mr-1 mt-3 flex size-7 items-center justify-center rounded-full text-muted hover:bg-sunken hover:text-ink"><Plus size={15} aria-hidden="true" /></Link>
             </div>
-          </header>
-          <main className="mx-auto flex w-full min-w-0 max-w-[1280px] flex-1 flex-col gap-7 px-5 py-7 sm:px-8 lg:px-10">{children}</main>
+            <div className={`flex flex-col gap-0.5 ${C}:hidden`}>
+              {live.length === 0 && <p className="px-3.5 py-1.5 text-[13px] text-muted">{projects.isLoading ? 'Loading projects…' : 'No live projects yet.'}</p>}
+              {live.map((p) => {
+                const here = path.startsWith(`/projects/${p.id}`);
+                return (
+                  <Link key={p.id} href={`/projects/${p.id}`} aria-current={here ? 'page' : undefined}
+                    className={`flex h-9 items-center gap-2.5 rounded-full px-3.5 text-[13px] ${here ? 'bg-gradient-to-r from-lilac-100 to-lilac-50 font-medium text-lilac-ink' : 'text-ink-2 hover:bg-sunken hover:text-ink'}`}>
+                    <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${p.status === 'ACTIVE' ? 'bg-lilac-ink' : p.status === 'ON_HOLD' ? 'bg-amber-300' : 'bg-line-strong'}`} />
+                    <span className="truncate">{p.name}</span>
+                  </Link>
+                );
+              })}
+            </div>
+
+            {/* The person and the way out, at the foot. */}
+            <div className={`mt-3 flex items-center gap-3 border-t border-line px-1 pt-3 ${C}:flex-col ${C}:px-0`}>
+              <Avatar name={me.user.name} size={34} ring={false} />
+              <div className={`min-w-0 flex-1 leading-tight ${C}:hidden`}><div className="truncate text-sm font-medium">{me.user.name}</div><div className="truncate text-[12px] text-muted">{me.user.email}</div></div>
+              <IconButton label="Sign out" tone="plain" onClick={() => void logout()}><LogOut {...ICON} /></IconButton>
+            </div>
+            <div className="mt-2 flex justify-center sm:hidden"><ThemeToggle /></div>
+          </nav>
+
+          <CrumbsProvider>
+            <main className="mx-auto flex w-full min-w-0 max-w-[1320px] flex-1 flex-col gap-6 px-4 pb-10 pt-4 sm:px-6 lg:px-5 lg:pt-1">
+              <CrumbTrail fallback={section ? [{ label: section }] : []} />
+              {children}
+            </main>
+          </CrumbsProvider>
         </div>
-      </CrumbsProvider>
+      </div>
     </div>
   );
 }
