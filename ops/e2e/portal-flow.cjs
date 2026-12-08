@@ -18,7 +18,7 @@ const future = (d = 30) => new Date(Date.now() + d * 86400000).toISOString().sli
   // ───── owner: set up workspace ─────
   const owner = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
   watch(owner, 'owner');
-  await owner.goto(WEB + '/');
+  await owner.goto(WEB + '/dashboard'); // a fresh install sends the app to setup
   await owner.waitForURL('**/setup');
   await owner.getByLabel('Your name').fill('Gorakh Chavan');
   await owner.getByLabel('Business name').fill('Gorakh Studio');

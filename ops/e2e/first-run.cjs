@@ -14,7 +14,9 @@ const ok = (m) => console.log('✓ ' + m);
   const p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
   const errors = []; p.on('pageerror', (e) => errors.push(e.message));
 
-  await p.goto(WEB + '/'); await p.waitForURL('**/setup');
+  // The landing page greets a first visitor; Get started goes to setup while there is no workspace yet.
+  await p.goto(WEB + '/'); await p.getByRole('heading', { level: 1, name: 'From first conversation to final payment.' }).waitFor();
+  await p.getByRole('banner').getByRole('link', { name: 'Get started' }).click(); await p.waitForURL('**/setup');
   await p.getByLabel('Your name').fill('Gorakh Chavan'); await p.getByLabel('Business name').fill('Gorakh Studio');
   await p.getByLabel('Currency you bill in').selectOption('USD');
   await p.getByLabel('Email').fill('owner@example.com'); await p.getByLabel('Password').fill(PW);
