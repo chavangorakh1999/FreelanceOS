@@ -26,8 +26,8 @@ export default function NotificationsPage() {
         {list.isLoading ? <Spinner /> : list.data?.length === 0 ? <EmptyState title="All quiet" body="When a client accepts a proposal, signs an agreement or leaves a comment, you’ll see it here." /> : (
           <ul className="divide-y divide-line">
             {list.data?.map((n) => (
-              <li key={n.id}><button type="button" className="flex w-full items-start gap-3 px-5 py-4 text-left hover:bg-stat" onClick={() => { open.mutate(n); router.push(n.linkPath); }}>
-                <span aria-hidden="true" className={`mt-1 h-5 w-[3px] shrink-0 rounded-sm ${n.readAt ? 'bg-line' : 'bg-accent'}`} />
+              <li key={n.id}><button type="button" className="flex w-full items-start gap-3 px-5 py-4 text-left hover:bg-sunken" onClick={() => { open.mutate(n); router.push(n.linkPath); }}>
+                <span aria-hidden="true" className={`mt-1.5 size-2.5 shrink-0 rounded-full ${n.readAt ? 'bg-line' : 'bg-accent'}`} />
                 <span className="min-w-0"><span className={`block ${n.readAt ? '' : 'font-semibold'}`}>{n.title}</span><span className="block truncate text-muted">{n.body}</span><span className="text-[13px] text-muted">{fmtDateTime(n.createdAt)}{!n.readAt && <span className="sr-only"> (unread)</span>}</span></span>
               </button></li>
             ))}

@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useState } from 'react';
 import { ChangeBadge } from '@/components/status';
-import { Card, EmptyState, ErrorNote, Field, PageHeader, Select, Spinner, Table, Td, Th, RowLink } from '@/components/ui';
+import { Card, EmptyState, ErrorNote, Field, PageHeader, Select, Spinner, Table, Td, Th, RowLink, Toolbar, FilterSelect } from '@/components/ui';
 import { api, ChangeSummary } from '@/lib/api';
 import { fmtDate, fmtMoney } from '@/lib/format';
 
@@ -16,10 +16,9 @@ export default function ChangesPage() {
       <title>Scope &amp; Changes, FreelanceOS</title>
       <PageHeader title="Scope & Changes" subtitle="Every change request across your projects. Scope itself is managed inside each project." />
       <Card className="py-6" aria-label="Change requests">
-        <div className="w-60 px-6 pb-5"><Field label="Status">{(id) => (
-          <Select id={id} value={status} onChange={(e) => setStatus(e.target.value)}>
+        <Toolbar><FilterSelect label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">All</option><option value="SUBMITTED">Submitted</option><option value="NEEDS_CLARIFICATION">Needs clarification</option><option value="ASSESSED">Assessed</option><option value="APPROVED">Approved</option><option value="REJECTED">Rejected</option><option value="WITHDRAWN">Withdrawn</option>
-          </Select>)}</Field></div>
+          </FilterSelect></Toolbar>
         <ErrorNote error={list.error} />
         {list.isLoading ? <Spinner /> : list.data?.length === 0 ? <EmptyState title="No change requests" body="They appear here when you or a client ask to change approved scope on a project." /> : (
           <Table minWidth={800}>

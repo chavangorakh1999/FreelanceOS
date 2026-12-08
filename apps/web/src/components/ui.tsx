@@ -1,6 +1,6 @@
 'use client';
 
-import { PanelRight, X } from 'lucide-react';
+import { PanelRight, Search, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef } from 'react';
 
@@ -161,6 +161,20 @@ export function Badge({ tone = 'neutral', icon, children }: { tone?: Tone; icon?
   return <span className={cx('inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[12px] font-medium [&_svg]:size-3.5', t)}>{icon}{children}</span>;
 }
 
+/** The row of filters above a list (design system: Toolbar): a search pill and pill selects, labelled for assistive tech. */
+export const Toolbar = ({ children, className }: { children: React.ReactNode; className?: string }) => <div className={cx('flex flex-wrap items-center gap-2 px-5 pb-4', className)}>{children}</div>;
+export function SearchPill({ label, className, ...p }: React.ComponentProps<'input'> & { label: string }) {
+  return (
+    <div className={cx('relative min-w-[200px] flex-1 sm:max-w-sm', className)}>
+      <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
+      <input type="search" aria-label={label} className="h-10 w-full rounded-full border border-line bg-sunken pl-10 pr-4 text-base text-ink transition-colors placeholder:text-muted focus:bg-card sm:text-sm" {...p} />
+    </div>
+  );
+}
+export const FilterSelect = ({ label, className, ...p }: React.SelectHTMLAttributes<HTMLSelectElement> & { label: string }) => (
+  <select aria-label={label} title={label} className={cx('h-10 rounded-full border border-line bg-sunken pl-4 pr-9 text-sm font-medium text-ink-2 transition-colors hover:text-ink focus:bg-card', className)} {...p} />
+);
+
 /** Native <dialog>: focus trap, Escape to close, and inert background come from the browser. */
 export function Dialog({ open, onClose, title, children, footer, wide }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode; footer?: React.ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -241,7 +255,7 @@ export const Spinner = ({ label = 'Loading' }: { label?: string }) => (
 );
 
 export const ErrorNote = ({ error }: { error: unknown }) =>
-  error ? <p role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-sm text-danger">{error instanceof Error ? error.message : 'Something went wrong'}</p> : null;
+  error ? <p role="alert" className="rounded-[18px] px-4 py-3 text-[13px] bg-danger-soft text-danger">{error instanceof Error ? error.message : 'Something went wrong'}</p> : null;
 
 export const Stat = ({ label, value, note, tone }: { label: string; value: React.ReactNode; note?: string; tone?: 'good' | 'warn' }) => (
   <div className="flex flex-col gap-2 rounded-card bg-card px-5 py-5 shadow-card">

@@ -76,7 +76,7 @@ export function CommandPalette() {
             const Icon = ICONS[h.type];
             return (
               <li key={h.id} id={optionId(i)} role="option" aria-selected={i === active} onMouseEnter={() => setActive(i)} onClick={() => go(h)}
-                className={`flex cursor-pointer items-center gap-3 rounded-control px-3 py-2.5 ${i === active ? 'bg-paper-2' : ''}`}>
+                className={`flex cursor-pointer items-center gap-3 rounded-control px-3 py-2.5 ${i === active ? 'bg-sunken' : ''}`}>
                 <Icon size={18} strokeWidth={1.75} aria-hidden="true" className="shrink-0 text-ink-2" />
                 <span className="min-w-0 flex-1"><span className="block truncate font-medium">{h.title}</span><span className="block truncate text-[13px] text-muted">{h.subtitle}</span></span>
                 {term.length >= 2 && <span className="shrink-0 text-[12px] text-muted">{KIND[h.type]}</span>}

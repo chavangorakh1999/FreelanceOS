@@ -70,7 +70,7 @@ function ClientDetail() {
         <div className="flex flex-wrap items-start gap-6">
           <div className="flex min-w-0 flex-[999_1_520px] flex-col gap-6">
             <Card className="py-6" aria-labelledby="eng-h">
-              <h2 id="eng-h" className="px-6 pb-4 text-lg font-semibold">Leads</h2>
+              <h2 id="eng-h" className="px-6 pb-4 text-[17px] font-semibold">Leads</h2>
               {engagements.isLoading ? <Spinner /> : engagements.data?.items.length === 0 ? <EmptyState title="No leads yet" body="Add a lead to track this opportunity through your pipeline." /> : (
                 <Table minWidth={520}>
                   <thead><tr><Th>Title</Th><Th>Stage</Th><Th right>Estimated value</Th></tr></thead>
@@ -82,11 +82,11 @@ function ClientDetail() {
             </Card>
 
             <Card className="p-6" aria-labelledby="log-h">
-              <h2 id="log-h" className="mb-4 text-lg font-semibold">Interactions</h2>
+              <h2 id="log-h" className="mb-4 text-[17px] font-semibold">Interactions</h2>
               <LogInteraction clientId={id} disabled={archived} onDone={() => void qc.invalidateQueries({ queryKey: ['interactions', id] })} />
               <ul className="mt-5 flex flex-col gap-4">
                 {interactions.data?.map((i) => (
-                  <li key={i.id} className="flex gap-3"><span aria-hidden="true" className="mt-1 h-5 w-[3px] shrink-0 rounded-sm bg-line-strong" />
+                  <li key={i.id} className="flex gap-3"><span aria-hidden="true" className="mt-1.5 size-2.5 shrink-0 rounded-full bg-line-strong" />
                     <div><div><Badge>{i.type.charAt(0) + i.type.slice(1).toLowerCase()}</Badge> <span className="ml-1">{i.summary}</span></div><div className="mt-1 text-[13px] text-muted">{fmtDateTime(i.occurredAt)}</div></div></li>
                 ))}
                 {interactions.data?.length === 0 && <li className="text-muted">No interactions logged.</li>}
@@ -96,7 +96,7 @@ function ClientDetail() {
 
           <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-6">
             <Card className="p-6" aria-labelledby="con-h">
-              <div className="mb-4 flex items-center justify-between"><h2 id="con-h" className="text-lg font-semibold">Contacts</h2>
+              <div className="mb-4 flex items-center justify-between"><h2 id="con-h" className="text-[17px] font-semibold">Contacts</h2>
                 {!archived && <Button onClick={() => setContactOpen(true)}>Add contact</Button>}</div>
               {c.contacts?.length === 0 ? <p className="text-muted">No contacts yet.</p> : (
                 <ul className="flex flex-col divide-y divide-line">
@@ -117,7 +117,7 @@ function ClientDetail() {
             </Card>
             <PortalAccessCard clientId={id} archived={archived} />
             <Card className="p-6" aria-labelledby="det-h">
-              <h2 id="det-h" className="mb-4 text-lg font-semibold">Details</h2>
+              <h2 id="det-h" className="mb-4 text-[17px] font-semibold">Details</h2>
               <dl className="grid grid-cols-[100px_minmax(0,1fr)] gap-y-3">
                 <dt className="text-muted">Status</dt><dd>{c.status.charAt(0) + c.status.slice(1).toLowerCase()}</dd>
                 <dt className="text-muted">Website</dt><dd className="truncate">{c.website ?? 'None'}</dd>

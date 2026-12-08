@@ -60,10 +60,10 @@ export default function InvoicePage() {
             <option value="">More…</option>{open && <option value="credit">Issue credit note</option>}<option value="void">Void invoice</option></Select>}
         </div>} />
       <ErrorNote error={pdfError ?? share.error} />
-      {inv.stored === 'VOID' && <p className="rounded-control bg-stat px-4 py-3 text-ink-2">Voided{inv.voidReason ? `: ${inv.voidReason}` : ''}. The number {inv.number} is kept and will not be reused.</p>}
+      {inv.stored === 'VOID' && <p className="rounded-[18px] px-4 py-3 text-sm bg-lilac-50 text-lilac-ink">Voided{inv.voidReason ? `: ${inv.voidReason}` : ''}. The number {inv.number} is kept and will not be reused.</p>}
 
       {draft && profile.data && !profile.data.complete && (
-        <p role="status" className="rounded-control bg-warn-soft px-4 py-3 text-sm text-warn-ink">Your business profile is incomplete, so this invoice would go out without your address, tax ID or how to pay. <Link href="/settings" className="font-medium underline">Complete it in Settings</Link> before issuing.</p>)}
+        <p role="status" className="rounded-[18px] px-4 py-3 text-[13px] bg-amber-50 text-amber-ink">Your business profile is incomplete, so this invoice would go out without your address, tax ID or how to pay. <Link href="/settings" className="font-medium underline">Complete it in Settings</Link> before issuing.</p>)}
       {draft ? <DraftEditor key={inv.id} invoice={inv} onSaved={refresh} onIssue={() => setDialog('issue')} onDeleted={() => router.replace('/finance?tab=invoices')} /> : (
         <>
           <section aria-label="Balance" className="grid grid-cols-[repeat(auto-fit,minmax(210px,1fr))] gap-4">
@@ -76,7 +76,7 @@ export default function InvoicePage() {
           <div className="flex flex-wrap items-start gap-6">
             <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-6">
               <Card className="py-6" aria-labelledby="inv-h">
-                <div className="px-6 pb-4"><h2 id="inv-h" className="text-lg font-semibold">Invoice</h2><div className="text-muted">Issued {inv.issueDate ? fmtDate(inv.issueDate) : 'None'}</div></div>
+                <div className="px-6 pb-4"><h2 id="inv-h" className="text-[17px] font-semibold">Invoice</h2><div className="text-muted">Issued {inv.issueDate ? fmtDate(inv.issueDate) : 'None'}</div></div>
                 <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-6 px-6 pb-5">
                   <div><div className="mb-1 text-[13px] text-muted">From</div><div className="font-semibold">{inv.supplier.name}</div><div className="whitespace-pre-line text-ink-2">{inv.supplier.address}</div>{inv.supplier.taxId && <div className="text-ink-2">Tax ID {inv.supplier.taxId}</div>}</div>
                   <div><div className="mb-1 text-[13px] text-muted">Bill to</div><div className="font-semibold">{inv.billTo.name}</div><div className="whitespace-pre-line text-ink-2">{inv.billTo.address}</div>{inv.billTo.taxId && <div className="text-ink-2">Tax ID {inv.billTo.taxId}</div>}</div>
@@ -89,13 +89,13 @@ export default function InvoicePage() {
                   <Row k="Subtotal" v={fmtMoney(inv.totals.subtotal)} />
                   {inv.totals.discount.amountMinor !== '0' && <Row k="Discounts" v={`−${fmtMoney(inv.totals.discount)}`} />}
                   <Row k="Tax" v={fmtMoney(inv.totals.tax)} />
-                  <div className="flex justify-between border-t border-dashed border-line-strong pt-3 text-lg font-semibold"><span>Total</span><span>{fmtMoney(inv.totals.total)}</span></div>
+                  <div className="flex justify-between border-t border-dashed border-line-strong pt-3 text-[17px] font-semibold"><span>Total</span><span>{fmtMoney(inv.totals.total)}</span></div>
                 </div>
                 {inv.notes && <p className="mt-5 whitespace-pre-wrap px-6 text-ink-2">{inv.notes}</p>}
               </Card>
 
               <Card className="py-6" aria-labelledby="pay-h">
-                <h2 id="pay-h" className="px-6 pb-4 text-lg font-semibold">Payments applied</h2>
+                <h2 id="pay-h" className="px-6 pb-4 text-[17px] font-semibold">Payments applied</h2>
                 {inv.allocations.length === 0 ? <p className="px-6 text-muted">Nothing applied yet.</p> : (
                   <Table minWidth={620}>
                     <thead><tr><Th>Payment</Th><Th>Status</Th><Th>Method</Th><Th right>Cash</Th><Th right>TDS withheld</Th></tr></thead>
@@ -113,7 +113,7 @@ export default function InvoicePage() {
 
               {inv.creditNotes.length > 0 && (
                 <Card className="py-6" aria-labelledby="cn-h">
-                  <h2 id="cn-h" className="px-6 pb-4 text-lg font-semibold">Credit notes</h2>
+                  <h2 id="cn-h" className="px-6 pb-4 text-[17px] font-semibold">Credit notes</h2>
                   <Table minWidth={520}><thead><tr><Th>Credit note</Th><Th>Reason</Th><Th right>Amount</Th></tr></thead>
                     <tbody>{inv.creditNotes.map((n) => <tr key={n.id}><Td><span className="font-medium">{n.number}</span><div className="text-[13px] text-muted">{fmtDate(n.issuedAt)}</div></Td><Td>{n.reason}</Td><Td right>{fmtMoney(n.amount)}</Td></tr>)}</tbody></Table>
                 </Card>)}
@@ -121,7 +121,7 @@ export default function InvoicePage() {
 
             <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-6">
               <Card className="p-6" aria-labelledby="det-h">
-                <h2 id="det-h" className="mb-4 text-lg font-semibold">Details</h2>
+                <h2 id="det-h" className="mb-4 text-[17px] font-semibold">Details</h2>
                 <dl className="grid grid-cols-[110px_minmax(0,1fr)] gap-y-3">
                   <dt className="text-muted">Client</dt><dd><Link href={`/clients/${inv.client.id}`} className="text-accent hover:underline">{inv.client.name}</Link></dd>
                   <dt className="text-muted">Project</dt><dd>{inv.project ? <Link href={`/projects/${inv.project.id}`} className="text-accent hover:underline">{inv.project.name}</Link> : 'None'}</dd>
@@ -137,9 +137,9 @@ export default function InvoicePage() {
                 <div>This invoice is issued and can no longer be edited. To correct it, issue a credit note. If nothing has been applied, you can instead void it and raise a new one.</div>
               </section>
               <Card className="p-6" aria-labelledby="act-h">
-                <h2 id="act-h" className="mb-4 text-lg font-semibold">Activity</h2>
+                <h2 id="act-h" className="mb-4 text-[17px] font-semibold">Activity</h2>
                 {!activity.data ? <Spinner /> : <ol className="flex flex-col gap-4">{activity.data.items.map((a, i) => (
-                  <li key={a.id} className="flex gap-3"><span aria-hidden="true" className={`mt-1 h-5 w-[3px] shrink-0 rounded-sm ${i === 0 ? 'bg-accent' : 'bg-line-strong'}`} /><div><div className="font-medium">{describeAction(a.action, a.metadata)}</div><div className="text-[13px] text-muted">{fmtDateTime(a.createdAt)}</div></div></li>))}</ol>}
+                  <li key={a.id} className="flex gap-3"><span aria-hidden="true" className={`mt-1.5 size-2.5 shrink-0 rounded-full ${i === 0 ? 'bg-accent' : 'bg-line-strong'}`} /><div><div className="font-medium">{describeAction(a.action, a.metadata)}</div><div className="text-[13px] text-muted">{fmtDateTime(a.createdAt)}</div></div></li>))}</ol>}
               </Card>
             </div>
           </div>
@@ -191,7 +191,7 @@ function DraftEditor({ invoice: inv, onSaved, onIssue, onDeleted }: { invoice: I
     <>
       <div className="flex flex-wrap items-center gap-2"><span className="text-[13px] text-muted">This is a draft. It gets its number and becomes locked when you issue it.</span><span className="ml-auto"><SaveState dirty={dirty} pending={save.isPending} failed={save.isError} onSave={() => save.mutate(current)} /></span></div>
       <Card className="p-6" aria-labelledby="lines-h">
-        <h2 id="lines-h" className="mb-4 text-lg font-semibold">Lines</h2>
+        <h2 id="lines-h" className="mb-4 text-[17px] font-semibold">Lines</h2>
         <div className="flex flex-col gap-4">
           {lines.length === 0 && <p className="text-muted">No lines yet.</p>}
           {lines.map((l, i) => (
@@ -211,7 +211,7 @@ function DraftEditor({ invoice: inv, onSaved, onIssue, onDeleted }: { invoice: I
         <div className="ml-auto mt-5 flex w-[320px] max-w-full flex-col gap-2">
           {preview.ok ? (<>
             <Row k="Subtotal" v={formatMoney(preview.c.subtotal, { locale: 'en-IN' })} /><Row k="Tax" v={formatMoney(preview.c.taxTotal, { locale: 'en-IN' })} />
-            <div className="flex justify-between border-t border-dashed border-line-strong pt-3 text-lg font-semibold"><span>Total</span><span>{formatMoney(preview.c.total, { locale: 'en-IN' })}</span></div></>
+            <div className="flex justify-between border-t border-dashed border-line-strong pt-3 text-[17px] font-semibold"><span>Total</span><span>{formatMoney(preview.c.total, { locale: 'en-IN' })}</span></div></>
           ) : <p role="alert" className="text-sm text-danger">{preview.message}</p>}
         </div>
       </Card>
@@ -222,7 +222,7 @@ function DraftEditor({ invoice: inv, onSaved, onIssue, onDeleted }: { invoice: I
         </div>
       </Card>
       <ErrorNote error={save.error ?? del.error} />
-      <div className="sticky bottom-4 flex flex-wrap items-center justify-end gap-2 rounded-card border border-line bg-card/95 p-3 shadow-[var(--cast-stock-lift)] backdrop-blur">
+      <div className="sticky bottom-4 flex flex-wrap items-center justify-end gap-2 rounded-full bg-card/95 px-3 py-2.5 shadow-pop backdrop-blur">
         <Button variant="ghost" className="mr-auto" onClick={() => setDeleting(true)}>Delete draft</Button>
         <Button variant="primary" onClick={() => (dirty ? save.mutate(current, { onSuccess: onIssue }) : onIssue())} disabled={save.isPending}>Issue invoice…</Button>
       </div>

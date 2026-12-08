@@ -28,8 +28,8 @@ export default function PortalNotifications() {
         {list.isLoading ? <Spinner /> : list.data?.length === 0 ? <EmptyState title="Nothing yet" body="You’ll see updates here when something needs you." /> : (
           <ul className="divide-y divide-line">
             {list.data?.map((n) => (
-              <li key={n.id}><button type="button" className="flex w-full items-start gap-3 px-5 py-4 text-left hover:bg-stat" onClick={() => { open.mutate(n); router.push(n.linkPath); }}>
-                <span aria-hidden="true" className={`mt-1 h-5 w-[3px] shrink-0 rounded-sm ${n.readAt ? 'bg-line' : 'bg-accent'}`} />
+              <li key={n.id}><button type="button" className="flex w-full items-start gap-3 px-5 py-4 text-left hover:bg-sunken" onClick={() => { open.mutate(n); router.push(n.linkPath); }}>
+                <span aria-hidden="true" className={`mt-1.5 size-2.5 shrink-0 rounded-full ${n.readAt ? 'bg-line' : 'bg-accent'}`} />
                 <span className="min-w-0"><span className={`block ${n.readAt ? '' : 'font-semibold'}`}>{n.title}</span><span className="block truncate text-muted">{n.body}</span><span className="text-[13px] text-muted">{fmtDateTime(n.createdAt)}{!n.readAt && <span className="sr-only"> (unread)</span>}</span></span>
               </button></li>
             ))}
@@ -38,7 +38,7 @@ export default function PortalNotifications() {
       </Card>
 
       <Card className="p-5 sm:p-6" aria-labelledby="pf-h">
-        <h2 id="pf-h" className="mb-1 text-lg font-semibold">Email preferences</h2><p className="mb-4 text-muted">Choose which updates also reach your inbox. They always appear here.</p>
+        <h2 id="pf-h" className="mb-1 text-[17px] font-semibold">Email preferences</h2><p className="mb-4 text-muted">Choose which updates also reach your inbox. They always appear here.</p>
         <ul className="divide-y divide-line">
           {prefs.data?.filter((p) => CLIENT_CATEGORIES.includes(p.category)).map((p) => (
             <li key={p.category} className="flex items-center justify-between gap-4 py-3">

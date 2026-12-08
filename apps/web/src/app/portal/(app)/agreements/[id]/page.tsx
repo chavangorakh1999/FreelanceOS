@@ -44,7 +44,7 @@ export default function PortalAgreementPage() {
 
       {a.canSign && (
         <Card className="flex flex-col gap-4 border-accent/30 bg-accent-soft/40 p-5 sm:p-6" aria-labelledby="sign-h">
-          <div><h2 id="sign-h" className="text-lg font-semibold">Sign this agreement</h2><p className="text-ink-2">Read the terms below, then sign by typing, drawing or uploading your signature. We record your name, the time and your network address.</p></div>
+          <div><h2 id="sign-h" className="text-[17px] font-semibold">Sign this agreement</h2><p className="text-ink-2">Read the terms below, then sign by typing, drawing or uploading your signature. We record your name, the time and your network address.</p></div>
           <form className="flex max-w-lg flex-col gap-4" onSubmit={(e) => { e.preventDefault(); sign.mutate(); }}>
             <Field label="Type your full name" hint={`Exactly as written: ${a.you?.name}`}>{(fid, d) => <Input id={fid} aria-describedby={d} autoComplete="off" value={name} onChange={(e) => setTyped(e.target.value)} />}</Field>
             <div className="flex flex-col gap-1.5"><span className="text-sm font-medium text-ink-2">Your signature</span><SignaturePad name={name} onChange={setSig} /></div>
@@ -58,7 +58,7 @@ export default function PortalAgreementPage() {
       {a.you?.status === 'SIGNED' && <p className="flex items-center gap-2 rounded-control bg-ok-soft px-4 py-3 text-ok-ink"><CheckCircle2 size={16} aria-hidden="true" />You signed this agreement.</p>}
 
       <Card className="p-5 sm:p-6" aria-labelledby="terms-h">
-        <h2 id="terms-h" className="mb-4 text-lg font-semibold">Terms</h2>
+        <h2 id="terms-h" className="mb-4 text-[17px] font-semibold">Terms</h2>
         <ol className="flex flex-col gap-5">
           {a.clauses.map((c, i) => <li key={c.id}><h3 className="font-semibold">{i + 1}. {c.heading}</h3><p className="mt-1 whitespace-pre-wrap text-ink-2">{c.body}</p></li>)}
         </ol>
@@ -66,7 +66,7 @@ export default function PortalAgreementPage() {
       </Card>
 
       <Card className="p-5 sm:p-6" aria-labelledby="sg-h">
-        <h2 id="sg-h" className="mb-3 text-lg font-semibold">Signatures</h2>
+        <h2 id="sg-h" className="mb-3 text-[17px] font-semibold">Signatures</h2>
         <ul className="divide-y divide-line">
           {a.signers.map((s) => (
             <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-3"><span className="flex flex-col"><span>{s.name}{s.isYou && <span className="text-muted"> (you)</span>}<span className="text-[13px] text-muted">, {s.role.toLowerCase()}</span></span>

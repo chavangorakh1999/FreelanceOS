@@ -20,7 +20,7 @@ export function PaymentGatewayCard() {
   const g = q.data;
   return (
     <Card className="p-6" aria-labelledby="pg-h">
-      <div className="mb-1 flex flex-wrap items-center justify-between gap-2"><h2 id="pg-h" className="text-lg font-semibold">Online payments with Cashfree</h2>
+      <div className="mb-1 flex flex-wrap items-center justify-between gap-2"><h2 id="pg-h" className="text-[17px] font-semibold">Online payments with Cashfree</h2>
         {g.connected ? (g.enabled ? <Badge tone="success">{g.environment === 'PRODUCTION' ? 'Live' : 'Test mode'}</Badge> : <Badge>Switched off</Badge>) : <Badge>Not connected</Badge>}</div>
       <p className="mb-5 text-[13px] text-muted">Clients pay INR invoices in the portal by UPI, card or netbanking. The money goes to your Cashfree account, and the payment is recorded and applied to the invoice automatically.</p>
       <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); if (!save.isPending) save.mutate(); }}>

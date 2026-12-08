@@ -24,7 +24,7 @@ export default function ActivityPage() {
           <ol className="flex flex-col gap-4">
             {items.map((a) => (
               <li key={a.id} className="flex gap-3">
-                <span aria-hidden="true" className="mt-1 h-5 w-[3px] shrink-0 rounded-sm bg-line-strong" />
+                <span aria-hidden="true" className="mt-1.5 size-2.5 shrink-0 rounded-full bg-line-strong" />
                 <div><div className="font-medium">{describeAction(a.action, a.metadata)}</div><div className="text-[13px] text-muted">{a.targetType.replace('_', ' ')}, {fmtDateTime(a.createdAt)}</div></div>
               </li>
             ))}

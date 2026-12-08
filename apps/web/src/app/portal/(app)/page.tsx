@@ -10,7 +10,7 @@ import { usePortalMe } from '@/lib/portal-auth';
 
 function Row({ href, title, meta, tag }: { href: string; title: string; meta?: string; tag: React.ReactNode }) {
   return (
-    <li><Link href={href} className="flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-stat">
+    <li><Link href={href} className="flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-sunken">
       <div className="min-w-0"><div className="truncate font-medium">{title}</div>{meta && <div className="truncate text-[13px] text-muted">{meta}</div>}</div>
       <div className="flex shrink-0 items-center gap-2">{tag}<ChevronRight size={16} aria-hidden="true" className="text-muted" /></div>
     </Link></li>
@@ -37,7 +37,7 @@ export default function PortalHome() {
       </section>
 
       <Card className="py-2" aria-labelledby="att-h">
-        <h2 id="att-h" className="flex items-center gap-2 px-5 pb-1 pt-4 text-lg font-semibold">Needs your attention {total > 0 && <Badge tone="warn">{total}</Badge>}</h2>
+        <h2 id="att-h" className="flex items-center gap-2 px-5 pb-1 pt-4 text-[17px] font-semibold">Needs your attention {total > 0 && <Badge tone="warn">{total}</Badge>}</h2>
         {total === 0 ? (
           <p className="flex items-center gap-2 px-5 py-6 text-muted"><CheckCircle2 size={18} aria-hidden="true" className="text-accent" />You’re all caught up.</p>
         ) : (

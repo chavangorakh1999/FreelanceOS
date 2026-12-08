@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { AgreementBadge } from '@/components/status';
-import { Button, Card, Dialog, EmptyState, ErrorNote, Field, Input, PageHeader, Select, Spinner, Table, Td, Th, RowLink } from '@/components/ui';
+import { Button, Card, Dialog, EmptyState, ErrorNote, Field, Input, PageHeader, Select, Spinner, Table, Td, Th, RowLink, Toolbar, FilterSelect } from '@/components/ui';
 import { AgreementSummary, api, ApiError, Client, Paged, ProposalSummary, TemplateInfo } from '@/lib/api';
 import { fmtDate } from '@/lib/format';
 
@@ -26,10 +26,9 @@ function AgreementsView() {
       <PageHeader title="Agreements" subtitle="Contracts built from accepted proposals, with a signature trail you can rely on."
         actions={<Button variant="primary" onClick={() => router.push('/agreements?new=1')}>New agreement</Button>} />
       <Card className="py-6" aria-label="Agreements">
-        <div className="w-60 px-6 pb-5"><Field label="Status">{(id) => (
-          <Select id={id} value={status} onChange={(e) => setStatus(e.target.value)}>
+        <Toolbar><FilterSelect label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">All</option><option value="DRAFT">Draft</option><option value="SENT">Awaiting signatures</option><option value="PARTIALLY_SIGNED">Partially signed</option><option value="SIGNED">Signed</option><option value="DECLINED">Declined</option><option value="VOIDED">Void</option>
-          </Select>)}</Field></div>
+          </FilterSelect></Toolbar>
         <ErrorNote error={list.error} />
         {list.isLoading ? <Spinner /> : list.data?.items.length === 0 ? (
           <EmptyState title="No agreements yet" body="Once a client accepts a proposal, turn it into an agreement and track each signature."

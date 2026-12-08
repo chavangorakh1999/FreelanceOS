@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { ProjectBadge } from '@/components/status';
-import { Button, Card, Dialog, EmptyState, ErrorNote, Field, Input, PageHeader, ProgressBar, Select, Spinner, Table, Td, Th, RowLink } from '@/components/ui';
+import { Button, Card, Dialog, EmptyState, ErrorNote, Field, Input, PageHeader, ProgressBar, Select, Spinner, Table, Td, Th, RowLink, Toolbar, FilterSelect } from '@/components/ui';
 import { api, ApiError, Client, Engagement, Paged, ProjectSummary, ProposalSummary } from '@/lib/api';
 import { fmtDate } from '@/lib/format';
 
@@ -27,10 +27,9 @@ function ProjectsView() {
       <PageHeader title="Projects" subtitle="Delivery of agreed work: scope, milestones, tasks and changes."
         actions={<Button variant="primary" onClick={() => router.push('/projects?new=1')}>New project</Button>} />
       <Card className="py-6" aria-label="Projects">
-        <div className="w-56 px-6 pb-5"><Field label="Status">{(id) => (
-          <Select id={id} value={status} onChange={(e) => setStatus(e.target.value)}>
+        <Toolbar><FilterSelect label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">All</option><option value="PLANNING">Planning</option><option value="ACTIVE">Active</option><option value="ON_HOLD">On hold</option><option value="COMPLETED">Completed</option><option value="CANCELLED">Cancelled</option>
-          </Select>)}</Field></div>
+          </FilterSelect></Toolbar>
         <ErrorNote error={list.error} />
         {list.isLoading ? <Spinner /> : list.data?.items.length === 0 ? (
           <EmptyState title="No projects yet" body="Start a project once a proposal is accepted. Nothing becomes a project automatically."

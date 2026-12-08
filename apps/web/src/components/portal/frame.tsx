@@ -1,10 +1,5 @@
+import { AuthShell } from '@/components/auth-shell';
+
 export function PortalFrame({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-shell px-4 py-10">
-      <main className="w-full max-w-md rounded-card border border-line bg-card px-6 py-9 shadow-card sm:px-8">
-        <div className="mb-7 flex items-center gap-2.5"><span aria-hidden="true" className="flex size-7 items-center justify-center rounded-lg bg-ink text-[13px] font-semibold text-white">F</span><span className="text-[17px] font-semibold tracking-tight">Client portal</span></div>
-        {children}
-      </main>
-    </div>
-  );
+  return <AuthShell product="Client portal" wide title="Everything shared with you, in one place." line="Review proposals, sign agreements, follow projects and pay invoices.">{children}</AuthShell>;
 }

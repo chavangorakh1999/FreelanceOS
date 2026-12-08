@@ -29,7 +29,7 @@ export default function SetupPage() {
       try { await setup({ ...f, timezone: tz }); } catch (err) { setError(err); setBusy(false); }
     }}>
       <div>
-        <h1 className="text-[28px] font-semibold leading-9 tracking-tight">Set up your workspace</h1>
+        <h1 className="text-[30px] font-semibold leading-9 tracking-[-0.03em]">Set up your workspace</h1>
         <p className="text-muted">Create the owner account. You can change business details later.</p>
       </div>
       <Field label="Your name">{(id) => <Input id={id} required autoComplete="name" value={f.name} onChange={set('name')} />}</Field>

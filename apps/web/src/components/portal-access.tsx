@@ -32,7 +32,7 @@ export function PortalAccessCard({ clientId, archived }: { clientId: string; arc
 
   return (
     <Card className="p-6" aria-labelledby="portal-h">
-      <h2 id="portal-h" className="mb-1 flex items-center gap-2 text-lg font-semibold"><ShieldCheck size={18} aria-hidden="true" />Client portal</h2>
+      <h2 id="portal-h" className="mb-1 flex items-center gap-2 text-[17px] font-semibold"><ShieldCheck size={18} aria-hidden="true" />Client portal</h2>
       <p className="mb-4 text-[13px] text-muted">Clients see only what you share, and only the projects you grant.</p>
       <ErrorNote error={q.error ?? revokeInvite.error ?? revokeAccess.error} />
       {q.isLoading ? <Spinner /> : (

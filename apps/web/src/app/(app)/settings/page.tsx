@@ -10,6 +10,8 @@ import type { PrefItem } from '@/lib/portal-api';
 import { useMe } from '@/lib/auth';
 import { fmtDateTime } from '@/lib/format';
 
+const SECTIONS = [['bp-h', 'Business profile'], ['pg-h', 'Online payments'], ['ws-h', 'Your account'], ['np-h', 'Email notifications'], ['sess-h', 'Active sessions'], ['pw-h', 'Password']] as const;
+
 export default function SettingsPage() {
   const me = useMe();
   const qc = useQueryClient();
@@ -34,18 +36,24 @@ export default function SettingsPage() {
       <title>Settings, FreelanceOS</title>
       <PageHeader title="Settings" subtitle="Your business details, notifications and account security." />
 
+      {/* Settings: a sticky section menu beside the cards, so a long page is one jump away from any section. */}
+      <div className="grid items-start gap-5 lg:grid-cols-[220px_minmax(0,1fr)]">
+      <nav aria-label="Settings sections" className="flex flex-wrap gap-2 lg:sticky lg:top-3 lg:flex-col lg:gap-0.5 lg:rounded-card lg:bg-card lg:p-3 lg:shadow-card">
+        {SECTIONS.map(([id, label]) => <a key={id} href={`#${id}`} className="inline-flex h-10 items-center rounded-full bg-card px-4 text-[13px] font-medium text-ink-2 shadow-[inset_0_0_0_1px_var(--line)] hover:text-ink lg:bg-transparent lg:shadow-none lg:hover:bg-sunken">{label}</a>)}
+      </nav>
+      <div className="flex min-w-0 flex-col gap-5 [&_section]:scroll-mt-24">
       <BusinessProfileCard />
       <PaymentGatewayCard />
 
       <Card className="p-6" aria-labelledby="ws-h">
-        <h2 id="ws-h" className="mb-4 text-lg font-semibold">Your account</h2>
+        <h2 id="ws-h" className="mb-4 text-[17px] font-semibold">Your account</h2>
         <dl className="grid max-w-xl grid-cols-[130px_minmax(0,1fr)] gap-y-3">
           <dt className="text-muted">Signed in as</dt><dd>{me.user.name}, {me.user.email} <Badge tone="info">{me.role.toLowerCase()}</Badge></dd>
         </dl>
       </Card>
 
       <Card className="p-6" aria-labelledby="np-h">
-        <h2 id="np-h" className="mb-1 text-lg font-semibold">Email notifications</h2>
+        <h2 id="np-h" className="mb-1 text-[17px] font-semibold">Email notifications</h2>
         <p className="mb-4 text-muted">Everything always appears in Notifications. Choose what also reaches your inbox.</p>
         <ul className="divide-y divide-line">
           {prefs.data?.filter((p) => OWNER_CATEGORIES.includes(p.category)).map((p) => (
@@ -58,7 +66,7 @@ export default function SettingsPage() {
       </Card>
 
       <Card className="p-6" aria-labelledby="ed-h">
-        <h2 id="ed-h" className="mb-1 text-lg font-semibold">Emails that didn’t go out</h2>
+        <h2 id="ed-h" className="mb-1 text-[17px] font-semibold">Emails that didn’t go out</h2>
         <p className="mb-4 text-muted">We retry automatically. Anything we gave up on is listed here so a client never silently misses an invitation or invoice.</p>
         <ErrorNote error={failed.error ?? retry.error} />
         {failed.data?.length === 0 ? <p className="text-muted">No failed emails. </p> : (
@@ -75,7 +83,7 @@ export default function SettingsPage() {
       </Card>
 
       <Card className="p-6" aria-labelledby="sess-h">
-        <h2 id="sess-h" className="mb-4 text-lg font-semibold">Active sessions</h2>
+        <h2 id="sess-h" className="mb-4 text-[17px] font-semibold">Active sessions</h2>
         <ErrorNote error={sessions.error ?? revoke.error} />
         {sessions.isLoading ? <Spinner /> : (
           <ul className="flex flex-col divide-y divide-line">
@@ -93,7 +101,7 @@ export default function SettingsPage() {
       </Card>
 
       <Card className="p-6" aria-labelledby="pw-h">
-        <h2 id="pw-h" className="mb-4 text-lg font-semibold">Change password</h2>
+        <h2 id="pw-h" className="mb-4 text-[17px] font-semibold">Change password</h2>
         <form className="flex max-w-md flex-col gap-4" onSubmit={(e) => { e.preventDefault(); setDone(false); change.mutate(); }}>
           <Field label="Current password">{(id) => <Input id={id} type="password" autoComplete="current-password" required value={pw.currentPassword} onChange={(e) => setPw({ ...pw, currentPassword: e.target.value })} />}</Field>
           <Field label="New password" hint="At least 12 characters. Other devices are signed out.">
@@ -104,6 +112,8 @@ export default function SettingsPage() {
           <div><Button type="submit" variant="primary" disabled={change.isPending}>Update password</Button></div>
         </form>
       </Card>
+      </div>
+      </div>
     </>
   );
 }

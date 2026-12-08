@@ -70,12 +70,12 @@ export default function EngagementDetailPage() {
         <span className="text-muted"> Estimated {fmtMoney(e.estimatedValue)}</span>
       </div>
       <ErrorNote error={start.error ?? write.error} />
-      {e.lostReason && <p className="rounded-control bg-danger-soft px-3 py-2 text-danger">Lost: {e.lostReason}</p>}
+      {e.lostReason && <p className="rounded-[18px] px-4 py-3 text-sm bg-danger-soft text-danger">Lost: {e.lostReason}</p>}
 
       <div className="flex flex-wrap items-start gap-6">
         <div className="flex min-w-0 flex-[999_1_480px] flex-col gap-6">
           <Card className="p-6" aria-labelledby="req-h">
-            <h2 id="req-h" className="mb-4 text-lg font-semibold">Requirements &amp; discovery notes</h2>
+            <h2 id="req-h" className="mb-4 text-[17px] font-semibold">Requirements &amp; discovery notes</h2>
             {e.requirements?.length === 0 && <p className="mb-4 text-muted">Nothing captured yet.</p>}
             <ul className="mb-5 flex flex-col gap-3">
               {e.requirements?.map((r) => <li key={r.id} className="flex items-start gap-3"><Badge tone={r.kind === 'REQUIREMENT' ? 'info' : 'neutral'}>{r.kind === 'REQUIREMENT' ? 'Requirement' : 'Note'}</Badge><span>{r.title}</span></li>)}
@@ -91,11 +91,11 @@ export default function EngagementDetailPage() {
 
         <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-6">
           <Card className="p-6" aria-labelledby="hist-h">
-            <h2 id="hist-h" className="mb-4 text-lg font-semibold">Stage history</h2>
+            <h2 id="hist-h" className="mb-4 text-[17px] font-semibold">Stage history</h2>
             <ol className="flex flex-col gap-4">
               {e.stageHistory?.map((h, i) => (
                 <li key={h.id} className="flex gap-3">
-                  <span aria-hidden="true" className={`mt-1 h-5 w-[3px] shrink-0 rounded-sm ${i === 0 ? 'bg-accent' : 'bg-line-strong'}`} />
+                  <span aria-hidden="true" className={`mt-1.5 size-2.5 shrink-0 rounded-full ${i === 0 ? 'bg-accent' : 'bg-line-strong'}`} />
                   <div>
                     <div className="font-medium">{h.fromStageId ? `${stageName(h.fromStageId)} → ${stageName(h.toStageId)}` : `Created in ${stageName(h.toStageId)}`}</div>
                     {h.reason && <div className="text-ink-2">{h.reason}</div>}
@@ -106,7 +106,7 @@ export default function EngagementDetailPage() {
             </ol>
           </Card>
           <Card className="p-6" aria-labelledby="d-h">
-            <h2 id="d-h" className="mb-4 text-lg font-semibold">Details</h2>
+            <h2 id="d-h" className="mb-4 text-[17px] font-semibold">Details</h2>
             <dl className="grid grid-cols-[110px_minmax(0,1fr)] gap-y-3">
               <dt className="text-muted">Category</dt><dd>{e.serviceCategory ?? 'None'}</dd>
               <dt className="text-muted">Source</dt><dd>{e.source ?? 'None'}</dd>

@@ -22,7 +22,7 @@ export default function AcceptInvitationPage() {
   if (!i?.valid) {
     return (
       <PortalFrame>
-        <h1 className="text-[26px] font-semibold leading-9 tracking-tight">This link is no longer valid</h1>
+        <h1 className="text-[30px] font-semibold leading-9 tracking-[-0.03em]">This link is no longer valid</h1>
         <p className="mt-2 text-muted">Invitation links work once and expire after a week. Ask the person who invited you to send a new one, or <a className="text-accent hover:underline" href="/portal/login">sign in</a> if you already have an account.</p>
       </PortalFrame>
     );
@@ -35,11 +35,11 @@ export default function AcceptInvitationPage() {
         catch (err) { setError(err); setBusy(false); }
       }}>
         <div>
-          <h1 className="text-[26px] font-semibold leading-9 tracking-tight">Hello{i.firstName ? `, ${i.firstName}` : ''}</h1>
+          <h1 className="text-[30px] font-semibold leading-9 tracking-[-0.03em]">Hello{i.firstName ? `, ${i.firstName}` : ''}</h1>
           <p className="text-muted"><strong className="font-semibold text-ink">{i.businessName}</strong> has invited you to follow work for {i.organizationName}. {i.role === 'APPROVER' ? 'You can review and approve.' : 'You have read-only access.'}</p>
         </div>
         {i.existingAccount
-          ? <p className="rounded-control bg-stat px-3 py-2.5 text-[13px] text-ink-2">You already have a portal account. Enter your existing password to add this organisation.</p>
+          ? <p className="rounded-[18px] px-4 py-3 text-[13px] bg-lilac-50 text-lilac-ink">You already have a portal account. Enter your existing password to add this organisation.</p>
           : <Field label="Your full name" hint="As it should appear on anything you sign.">{(id, d) => <Input id={id} aria-describedby={d} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />}</Field>}
         <Field label={i.existingAccount ? 'Your password' : 'Choose a password'} hint={i.existingAccount ? undefined : 'At least 12 characters.'}>
           {(id, d) => <Input id={id} aria-describedby={d} type="password" autoComplete={i.existingAccount ? 'current-password' : 'new-password'} required minLength={i.existingAccount ? 1 : 12} value={password} onChange={(e) => setPassword(e.target.value)} />}

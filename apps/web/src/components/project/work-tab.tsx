@@ -99,7 +99,7 @@ export function WorkTab({ projectId, closed, onChanged }: { projectId: string; c
 
       <section aria-labelledby="tk-h" className="flex min-w-0 flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="tk-h" className="text-lg font-semibold">Tasks <span className="text-sm font-normal text-muted">{all.filter((t) => t.status === 'DONE').length} of {all.filter((t) => t.status !== 'CANCELLED').length} done</span></h2>
+          <h2 id="tk-h" className="text-[17px] font-semibold">Tasks <span className="text-sm font-normal text-muted">{all.filter((t) => t.status === 'DONE').length} of {all.filter((t) => t.status !== 'CANCELLED').length} done</span></h2>
           <div className="groove flex gap-1 rounded-full p-1">{(['board', 'list'] as const).map((v) => <button key={v} type="button" aria-pressed={view === v} onClick={() => chooseView(v)} className={`h-8 rounded-full px-4 text-sm font-medium ${view === v ? 'groove-on' : 'text-ink-2 hover:text-ink'}`}>{v === 'list' ? 'List' : 'Board'}</button>)}</div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -140,11 +140,11 @@ export function WorkTab({ projectId, closed, onChanged }: { projectId: string; c
       </section>
 
       <section aria-labelledby="ms-h" className="flex flex-col gap-4">
-        <div className="flex items-center justify-between"><h2 id="ms-h" className="text-lg font-semibold">Milestones</h2>{!closed && <Button onClick={() => setAddingMilestone(true)}><Plus size={16} aria-hidden="true" />Add milestone</Button>}</div>
+        <div className="flex items-center justify-between"><h2 id="ms-h" className="text-[17px] font-semibold">Milestones</h2>{!closed && <Button onClick={() => setAddingMilestone(true)}><Plus size={16} aria-hidden="true" />Add milestone</Button>}</div>
         {ms.length === 0 ? <Card><EmptyState title="No milestones yet" body="Milestones are delivery checkpoints. They have their own status and are not added into the progress percentage." /></Card> : ms.map((m) => (
           <Card key={m.id} className="p-6" aria-label={`Milestone ${m.name}`}>
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div><div className="flex flex-wrap items-center gap-2"><h3 className="text-base font-semibold">{m.name}</h3><MilestoneBadge status={m.status} />{m.status === 'ACCEPTED' && <Badge icon={<Lock size={14} aria-hidden="true" />}>Final</Badge>}</div>
+              <div><div className="flex flex-wrap items-center gap-2"><h3 className="text-[15px] font-semibold">{m.name}</h3><MilestoneBadge status={m.status} />{m.status === 'ACCEPTED' && <Badge icon={<Lock size={14} aria-hidden="true" />}>Final</Badge>}</div>
                 <div className="text-[13px] text-muted">{m.dueDate ? `Due ${fmtDate(m.dueDate)}` : 'No due date'}{m.description ? `, ${m.description}` : ''}</div></div>
               {!closed && MOVES[m.status].length > 0 && <Select aria-label={`Move ${m.name}`} value="" className="w-44" onChange={(e) => e.target.value && moveMs.mutate({ id: m.id, status: e.target.value as MilestoneStatus })}><option value="">Move to…</option>{MOVES[m.status].map((s) => <option key={s} value={s}>{label(s)}</option>)}</Select>}
             </div>
@@ -204,7 +204,7 @@ function QuickAdd({ projectId, defaults, onCreated, big }: { projectId: string; 
     mutationFn: ({ t, who }: { t: string; who: Person | null }) => api<Task>(`/projects/${projectId}/tasks`, { body: { title: t, ...defaults, ...(who ? (who.kind === 'TEAM' ? { assigneeUserId: who.id } : { assigneeContactId: who.id }) : {}) } }),
     onSuccess: () => { setTitle(''); onCreated(); setTimeout(() => ref.current?.focus(), 0); },
   });
-  if (!active) return <button type="button" onClick={() => { setActive(true); setTimeout(() => ref.current?.focus(), 0); }} className="flex h-9 items-center gap-1.5 rounded-control px-2 text-left text-sm text-muted hover:bg-paper-3 hover:text-ink"><Plus size={15} aria-hidden="true" />Add task</button>;
+  if (!active) return <button type="button" onClick={() => { setActive(true); setTimeout(() => ref.current?.focus(), 0); }} className="flex h-9 items-center gap-1.5 rounded-control px-2 text-left text-sm text-muted hover:bg-sunken hover:text-ink"><Plus size={15} aria-hidden="true" />Add task</button>;
   return (
     <form className={big ? 'flex flex-wrap items-center gap-2 border-b border-line px-4 py-2.5' : 'flex flex-col gap-1'} onSubmit={(e) => { e.preventDefault(); if (parsed.title && !add.isPending) add.mutate({ t: parsed.title, who: parsed.who }); }}>
       {big && <Plus size={16} aria-hidden="true" className="text-muted" />}
@@ -235,7 +235,7 @@ function TaskDrawer({ task: t, all, people, milestones, closed, onClose, onChang
       {t && (
         <div className="flex flex-col gap-5">
           <Input aria-label="Title" value={title} disabled={ro} maxLength={300} onChange={(e) => setTitle(e.target.value)} onBlur={() => title.trim() && title !== t.title && save.mutate({ title: title.trim() })}
-            onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} className="-mx-2 h-auto w-[calc(100%+1rem)] border-transparent bg-transparent px-2 text-lg font-semibold shadow-none hover:border-line focus:border-line-strong" />
+            onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} className="-mx-2 h-auto w-[calc(100%+1rem)] border-transparent bg-transparent px-2 text-[17px] font-semibold shadow-none hover:border-line focus:border-line-strong" />
           <ErrorNote error={error} />
           <div className="grid grid-cols-[110px_minmax(0,1fr)] items-center gap-x-3 gap-y-3 text-sm">
             <label htmlFor="td-status" className="text-muted">Status</label>
@@ -259,14 +259,14 @@ function TaskDrawer({ task: t, all, people, milestones, closed, onClose, onChang
             <label className="flex items-center gap-2"><input type="checkbox" className="size-4 accent-accent" disabled={ro || t.assignee?.kind === 'CLIENT'} checked={t.visibility === 'CLIENT_VISIBLE'} onChange={(e) => save.mutate({ visibility: e.target.checked ? 'CLIENT_VISIBLE' : 'INTERNAL' })} />
               <span>{t.assignee?.kind === 'CLIENT' ? 'Visible (assigned to the client)' : 'Visible to the client'}</span></label>
           </div>
-          {t.assignee?.kind === 'CLIENT' && !people?.client.find((p) => p.id === t.assignee!.id)?.canSeeProject && <p className="rounded-control bg-warn-soft px-3 py-2 text-[13px] text-warn-ink">{t.assignee.name} can’t see this project yet. Give them access from the Overview tab under “Client access”.</p>}
+          {t.assignee?.kind === 'CLIENT' && !people?.client.find((p) => p.id === t.assignee!.id)?.canSeeProject && <p className="rounded-[18px] px-4 py-3 text-[13px] bg-amber-50 text-amber-ink">{t.assignee.name} can’t see this project yet. Give them access from the Overview tab under “Client access”.</p>}
           <Field label="Description">{(id) => <Textarea id={id} rows={4} disabled={ro} value={desc} maxLength={5000} onChange={(e) => setDesc(e.target.value)} onBlur={() => desc !== (t.description ?? '') && save.mutate({ description: desc })} placeholder="What needs doing, and what done looks like" />}</Field>
           <section aria-label="Blocked by">
             <h3 className="mb-1 text-sm font-medium text-ink-2">Blocked by</h3>
             {t.dependsOn.length === 0 && <p className="text-[13px] text-muted">Nothing. This can start any time.</p>}
             <ul>{t.dependsOn.map((id) => { const o = all.find((x) => x.id === id); return o ? (
               <li key={id} className="flex items-center gap-2 border-b border-line py-1.5 text-sm last:border-b-0"><span className="fig w-10 text-[12px] text-muted">{o.key}</span><span className={`flex-1 truncate ${o.status === 'DONE' ? 'text-muted line-through' : ''}`}>{o.title}</span>
-                {!ro && <button type="button" aria-label={`Remove ${o.key}`} onClick={() => rmDep.mutate(id)} className="flex size-7 items-center justify-center rounded-control text-muted hover:bg-paper-3 hover:text-ink"><X size={14} aria-hidden="true" /></button>}</li>) : null; })}</ul>
+                {!ro && <button type="button" aria-label={`Remove ${o.key}`} onClick={() => rmDep.mutate(id)} className="flex size-7 items-center justify-center rounded-control text-muted hover:bg-sunken hover:text-ink"><X size={14} aria-hidden="true" /></button>}</li>) : null; })}</ul>
             {!ro && <div className="mt-2"><Select aria-label="Add a task this waits for" value={dep} disabled={addDep.isPending} onChange={(e) => { setDep(e.target.value); if (e.target.value) addDep.mutate(e.target.value); }} className="h-9"><option value="">Add a task this waits for…</option>{all.filter((o) => o.id !== t.id && !t.dependsOn.includes(o.id) && o.status !== 'CANCELLED').map((o) => <option key={o.id} value={o.id}>{o.key} {o.title}</option>)}</Select></div>}
           </section>
           <Field label="Internal notes" hint="Never shown to the client.">{(id, d) => <Textarea id={id} aria-describedby={d} rows={3} disabled={ro} value={notes} maxLength={5000} onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== (t.internalNotes ?? '') && save.mutate({ internalNotes: notes })} />}</Field>

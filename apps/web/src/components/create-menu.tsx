@@ -43,16 +43,16 @@ export function CreateMenu() {
         <Plus size={16} strokeWidth={2.25} aria-hidden="true" />Create<ChevronDown size={14} aria-hidden="true" className="-mr-1 opacity-70" />
       </button>
       {open && (
-        <ul role="menu" aria-label="Create" className="absolute right-0 top-full z-[100] mt-2 w-72 rounded-card border border-line bg-card p-1.5 shadow-[var(--cast-stock-lift)]">
+        <ul role="menu" aria-label="Create" className="absolute right-0 top-full z-[100] mt-2 w-72 rounded-card bg-card shadow-card p-1.5 shadow-pop">
           {ITEMS.map(({ label, hint, href, icon: Icon }) => (
             <li key={label} role="none">
               {href ? (
-                <Link role="menuitem" href={href} onClick={() => setOpen(false)} className="flex items-start gap-3 rounded-control px-3 py-2.5 hover:bg-paper-2 focus-visible:bg-paper-2">
+                <Link role="menuitem" href={href} onClick={() => setOpen(false)} className="flex items-start gap-3 rounded-control px-3 py-2.5 hover:bg-sunken focus-visible:bg-sunken">
                   <Icon size={18} strokeWidth={1.75} aria-hidden="true" className="mt-0.5 shrink-0 text-ink-2" />
                   <span className="min-w-0"><span className="block text-sm font-medium">{label}</span><span className="block text-[13px] text-muted">{hint}</span></span>
                 </Link>
               ) : (
-                <button type="button" role="menuitem" onClick={() => { setOpen(false); if (label === 'Expense') setSpending(true); else setLogging(true); }} className="flex w-full items-start gap-3 rounded-control px-3 py-2.5 text-left hover:bg-paper-2 focus-visible:bg-paper-2">
+                <button type="button" role="menuitem" onClick={() => { setOpen(false); if (label === 'Expense') setSpending(true); else setLogging(true); }} className="flex w-full items-start gap-3 rounded-control px-3 py-2.5 text-left hover:bg-sunken focus-visible:bg-sunken">
                   <Icon size={18} strokeWidth={1.75} aria-hidden="true" className="mt-0.5 shrink-0 text-ink-2" />
                   <span className="min-w-0"><span className="block text-sm font-medium">{label}</span><span className="block text-[13px] text-muted">{hint}</span></span>
                 </button>

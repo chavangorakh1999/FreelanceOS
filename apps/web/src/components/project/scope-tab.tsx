@@ -49,7 +49,7 @@ export function ScopeTab({ projectId, closed, onChanged, goChanges }: { projectI
 
       <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-6">
         <Card className="p-6" aria-labelledby="sa-h">
-          <h2 id="sa-h" className="mb-3 text-lg font-semibold">Next steps</h2>
+          <h2 id="sa-h" className="mb-3 text-[17px] font-semibold">Next steps</h2>
           <div className="flex flex-col gap-2">
             {v?.status === 'IN_REVIEW' && !closed && <Button variant="primary" onClick={() => setDeciding(true)}>Record client decision</Button>}
             {latest.status === 'CHANGES_REQUESTED' && !closed && <Button variant="primary" onClick={() => newVersion.mutate()} disabled={newVersion.isPending}>Start next version</Button>}
@@ -61,11 +61,11 @@ export function ScopeTab({ projectId, closed, onChanged, goChanges }: { projectI
         </Card>
 
         <Card className="p-6" aria-labelledby="sv-h">
-          <h2 id="sv-h" className="mb-3 text-lg font-semibold">Versions</h2>
+          <h2 id="sv-h" className="mb-3 text-[17px] font-semibold">Versions</h2>
           <ul className="flex flex-col gap-1">{ov.versions.map((x) => (
             <li key={x.id}>
               <button type="button" onClick={() => { setPicked(x.versionNumber); setCompare(''); }} aria-current={x.versionNumber === n ? 'true' : undefined}
-                className={`flex w-full items-center justify-between gap-3 rounded-control border px-3 py-2.5 text-left ${x.versionNumber === n ? 'border-line-strong bg-stat' : 'border-transparent hover:bg-stat'}`}>
+                className={`flex w-full items-center justify-between gap-3 rounded-control border px-3 py-2.5 text-left ${x.versionNumber === n ? 'border-line-strong bg-stat' : 'border-transparent hover:bg-sunken'}`}>
                 <span><span className="font-medium">Version {x.versionNumber}</span>
                   <span className="block text-[13px] text-muted">{x.itemCount} items{x.changeRequest ? `, ${x.changeRequest.number}` : ''}</span></span>
                 <ScopeBadge status={x.status} />
@@ -81,13 +81,13 @@ export function ScopeTab({ projectId, closed, onChanged, goChanges }: { projectI
 
         {v?.approval && (
           <Card className="p-6" aria-labelledby="ap-h">
-            <h2 id="ap-h" className="mb-2 text-lg font-semibold">Decision</h2>
+            <h2 id="ap-h" className="mb-2 text-[17px] font-semibold">Decision</h2>
             <div className="font-medium">{label(v.approval.decision)}{v.approval.approverName ? ` by ${v.approval.approverName}` : ''}</div>
             <div className="text-[13px] text-muted">{label(v.approval.channel)}, {fmtDateTime(v.approval.decidedAt)}</div>
             {v.approval.note && <p className="mt-2 text-ink-2">{v.approval.note}</p>}
           </Card>
         )}
-        {v?.resultOfRequest && <Card className="p-6"><h2 className="mb-1 text-lg font-semibold">From a change request</h2><Link href={`/change-requests/${v.resultOfRequest.id}`} className="text-accent hover:underline">{v.resultOfRequest.number}, {v.resultOfRequest.title}</Link></Card>}
+        {v?.resultOfRequest && <Card className="p-6"><h2 className="mb-1 text-[17px] font-semibold">From a change request</h2><Link href={`/change-requests/${v.resultOfRequest.id}`} className="text-accent hover:underline">{v.resultOfRequest.number}, {v.resultOfRequest.title}</Link></Card>}
       </div>
       {v && <DecisionDialog open={deciding} onClose={() => setDeciding(false)} projectId={projectId} version={v} onDone={() => { setDeciding(false); refresh(); }} />}
     </div>
@@ -111,7 +111,7 @@ function ReadOnly({ version: v, compare, diff }: { version: ScopeVersionFull; co
         if (items.length === 0) return null;
         return (
           <Card key={kind} className="p-6" aria-label={title}>
-            <h2 className="mb-3 text-lg font-semibold">{title}</h2>
+            <h2 className="mb-3 text-[17px] font-semibold">{title}</h2>
             <ul className="flex flex-col divide-y divide-line">{items.map((i) => (
               <li key={i.itemKey} className="py-3 first:pt-0 last:pb-0"><div className="font-medium">{i.title}</div>{i.description && <p className="whitespace-pre-wrap text-ink-2">{i.description}</p>}</li>))}
             </ul>
@@ -126,7 +126,7 @@ export function DiffCard({ diff, emptyMessage }: { diff: Pick<ScopeDiff, 'added'
   const empty = !diff.added.length && !diff.removed.length && !diff.changed.length;
   return (
     <Card className="p-6" aria-label="Changes between versions">
-      <h2 className="mb-3 text-lg font-semibold">{diff.from ? `Changes from version ${diff.from}` : 'Changes from the approved scope'}</h2>
+      <h2 className="mb-3 text-[17px] font-semibold">{diff.from ? `Changes from version ${diff.from}` : 'Changes from the approved scope'}</h2>
       {empty ? <p className="text-muted">{emptyMessage ?? `No differences. ${diff.unchangedCount} items are identical.`}</p> : (
         <ul className="flex flex-col gap-3">
           {diff.added.map((i) => <li key={i.itemKey} className="flex gap-3"><Badge tone="success">Added</Badge><span><span className="font-medium">{i.title}</span><span className="text-muted">, {label(i.kind)}</span></span></li>)}
@@ -166,7 +166,7 @@ function Editor({ projectId, version: v, onChanged }: { projectId: string; versi
   return (
     <>
       <div className="flex flex-wrap items-center gap-2"><ScopeBadge status="DRAFT" /><span className="text-[13px] text-muted">Version {v.versionNumber} is a draft. It freezes when you submit it for review.</span><span className="ml-auto"><SaveState dirty={dirty} pending={save.isPending} failed={save.isError} onSave={() => save.mutate(current)} /></span></div>
-      {unfinished > 0 && <p role="status" className="rounded-control bg-warn-soft px-4 py-3 text-warn-ink">Template guidance in [square brackets] remains in {unfinished} {unfinished === 1 ? 'item' : 'items'}. Replace it before submitting.</p>}
+      {unfinished > 0 && <p role="status" className="rounded-[18px] px-4 py-3 text-sm bg-amber-50 text-amber-ink">Template guidance in [square brackets] remains in {unfinished} {unfinished === 1 ? 'item' : 'items'}. Replace it before submitting.</p>}
       <Card className="p-6"><Field label="Summary (optional)">{(id) => <Textarea id={id} rows={2} value={summary} onChange={(e) => setSummary(e.target.value)} />}</Field></Card>
 
       {items.length === 0 && <Card className="p-6 text-muted">No items yet. Add requirements, features, deliverables, assumptions, exclusions and acceptance criteria.</Card>}
@@ -182,7 +182,7 @@ function Editor({ projectId, version: v, onChanged }: { projectId: string; versi
       <div><Button onClick={() => setItems((a) => [...a, { kind: 'REQUIREMENT', title: '', description: '' }])}><Plus size={16} aria-hidden="true" />Add item</Button></div>
 
       <ErrorNote error={save.error && !problems(save.error) ? save.error : null} />
-      <div className="sticky bottom-4 flex flex-wrap items-center justify-end gap-2 rounded-card border border-line bg-card/95 p-3 shadow-[var(--cast-stock-lift)] backdrop-blur">
+      <div className="sticky bottom-4 flex flex-wrap items-center justify-end gap-2 rounded-full bg-card/95 px-3 py-2.5 shadow-pop backdrop-blur">
 
         <Button variant="primary" onClick={() => { submit.reset(); setSubmitting(true); }}>Submit for review…</Button>
       </div>

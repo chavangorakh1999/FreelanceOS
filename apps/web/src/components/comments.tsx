@@ -29,7 +29,7 @@ export function CommentsPanel({ title = 'Comments', queryKey, load, post, staff,
 
   return (
     <Card className="p-5 sm:p-6" aria-labelledby="cm-h">
-      <h2 id="cm-h" className="mb-4 flex items-center gap-2 text-lg font-semibold"><MessageSquare size={18} aria-hidden="true" />{title}</h2>
+      <h2 id="cm-h" className="mb-4 flex items-center gap-2 text-[17px] font-semibold"><MessageSquare size={18} aria-hidden="true" />{title}</h2>
       {q.isLoading ? <Spinner /> : (
         <ul className="mb-5 flex flex-col gap-4">
           {q.data?.length === 0 && <li className="text-muted">No comments yet.</li>}

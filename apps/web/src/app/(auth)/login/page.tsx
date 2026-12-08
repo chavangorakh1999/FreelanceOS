@@ -27,7 +27,7 @@ export default function LoginPage() {
       try { await login(email, password); } catch (err) { setError(err); setBusy(false); }
     }}>
       <div>
-        <h1 className="text-[28px] font-semibold leading-9 tracking-tight">Sign in</h1>
+        <h1 className="text-[30px] font-semibold leading-9 tracking-[-0.03em]">Sign in</h1>
         <p className="text-muted">Welcome back to your workspace.</p>
       </div>
       <Field label="Email">{(id) => <Input id={id} type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />}</Field>

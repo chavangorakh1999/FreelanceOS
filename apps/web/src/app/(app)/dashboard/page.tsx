@@ -22,7 +22,7 @@ function Ledger({ title, rows }: { title: string; rows: { label: string; note?: 
         {rows.map((r) => (
           <div key={r.label} className="relative -mx-2 flex items-baseline justify-between gap-4 rounded-[14px] border-b border-line px-2 py-3 last:border-b-0 has-[a:hover]:bg-sunken">
             <dt>{r.href ? <Link href={r.href} className="font-medium after:absolute after:inset-0 hover:underline">{r.label}</Link> : <span className="font-medium">{r.label}</span>}{r.note && <span className={`block text-[13px] ${r.warn ? 'text-warn-ink' : 'text-muted'}`}>{r.note}</span>}</dt>
-            <dd className={`fig flex items-center gap-1 text-right text-lg font-semibold tracking-[-0.02em] ${r.warn ? 'text-warn-ink' : ''}`}>{r.value}{r.href && <ChevronRight size={16} aria-hidden="true" className="text-muted" />}</dd>
+            <dd className={`fig flex items-center gap-1 text-right text-[17px] font-semibold tracking-[-0.02em] ${r.warn ? 'text-warn-ink' : ''}`}>{r.value}{r.href && <ChevronRight size={16} aria-hidden="true" className="text-muted" />}</dd>
           </div>
         ))}
       </dl>
@@ -152,7 +152,7 @@ export default function DashboardPage() {
                 <ol className="flex flex-col gap-4">
                   {data.recentActivity.map((a, i) => (
                     <li key={a.id} className="flex gap-3">
-                      <span aria-hidden="true" className={`mt-1 h-5 w-[3px] shrink-0 rounded-sm ${i === 0 ? 'bg-accent' : 'bg-line-strong'}`} />
+                      <span aria-hidden="true" className={`mt-1.5 size-2.5 shrink-0 rounded-full ${i === 0 ? 'bg-accent' : 'bg-line-strong'}`} />
                       <div><div className="font-medium">{describeAction(a.action, a.metadata)}</div><div className="text-[13px] text-muted">{fmtDateTime(a.createdAt)}</div></div>
                     </li>
                   ))}

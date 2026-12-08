@@ -23,7 +23,7 @@ export default function PortalAccount() {
       <title>Your account, Client portal</title>
       <PageHeader title="Your account" subtitle={me.user.email} />
       <Card className="p-5 sm:p-6" aria-labelledby="org-h">
-        <h2 id="org-h" className="mb-3 text-lg font-semibold">Organisations</h2>
+        <h2 id="org-h" className="mb-3 text-[17px] font-semibold">Organisations</h2>
         <ul className="divide-y divide-line">
           {orgs.data?.map((o) => (
             <li key={o.membershipId} className="flex flex-wrap items-center justify-between gap-3 py-3">
@@ -35,7 +35,7 @@ export default function PortalAccount() {
         <ErrorNote error={switchTo.error} />
       </Card>
       <Card className="p-5 sm:p-6" aria-labelledby="pw-h">
-        <h2 id="pw-h" className="mb-4 text-lg font-semibold">Change password</h2>
+        <h2 id="pw-h" className="mb-4 text-[17px] font-semibold">Change password</h2>
         <form className="flex max-w-md flex-col gap-4" onSubmit={(e) => { e.preventDefault(); setDone(false); change.mutate(); }}>
           <Field label="Current password">{(id) => <Input id={id} type="password" autoComplete="current-password" required value={pw.currentPassword} onChange={(e) => setPw({ ...pw, currentPassword: e.target.value })} />}</Field>
           <Field label="New password" hint="At least 12 characters. Other devices are signed out.">{(id, d) => <Input id={id} aria-describedby={d} type="password" autoComplete="new-password" required minLength={12} value={pw.newPassword} onChange={(e) => setPw({ ...pw, newPassword: e.target.value })} />}</Field>

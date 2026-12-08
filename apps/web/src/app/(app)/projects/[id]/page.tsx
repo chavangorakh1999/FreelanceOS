@@ -61,7 +61,7 @@ function ProjectView() {
         actions={<div className="flex flex-wrap items-center gap-2"><ProjectBadge status={p.status} />
           {NEXT[p.status].length > 0 && <Select aria-label="Change project status" value="" className="w-44" onChange={(e) => e.target.value && setMoving(e.target.value as ProjectStatus)}>
             <option value="">Change status…</option>{NEXT[p.status].map((s) => <option key={s} value={s}>{label(s)}</option>)}</Select>}</div>} />
-      {closed && <p className="rounded-control bg-stat px-4 py-3 text-ink-2">This project is {p.status.toLowerCase()}. Everything is preserved and read-only.</p>}
+      {closed && <p className="rounded-[18px] px-4 py-3 text-sm bg-lilac-50 text-lilac-ink">This project is {p.status.toLowerCase()}. Everything is preserved and read-only.</p>}
 
       <div role="tablist" aria-label="Project sections" className={tabList}>
         {SECTIONS.map(([k, name]) => {
@@ -81,7 +81,7 @@ function ProjectView() {
             <span key={k} className="flex items-center gap-1">
               {i > 0 && <ChevronRight size={14} aria-hidden="true" className="text-muted" />}
               <button role="tab" type="button" aria-selected={tab === k} onClick={() => go(k)}
-                className={`h-8 rounded-control px-3 font-medium ${tab === k ? 'bg-paper-3 text-ink' : 'text-muted hover:bg-paper-2 hover:text-ink'}`}>
+                className={`h-8 rounded-control px-3 font-medium ${tab === k ? 'bg-sunken text-ink' : 'text-muted hover:bg-sunken hover:text-ink'}`}>
                 {TABS.find(([t]) => t === k)![1]}{k === 'changes' && p.openChangeRequests > 0 && <span className="ml-1.5 text-warn-ink">{p.openChangeRequests}</span>}
               </button>
             </span>))}
@@ -99,7 +99,7 @@ function ProjectView() {
           </section>
           <div className="flex flex-wrap items-start gap-6">
             <Card className="min-w-0 flex-[1_1_320px] p-6" aria-labelledby="det-h">
-              <h2 id="det-h" className="mb-4 text-lg font-semibold">Details</h2>
+              <h2 id="det-h" className="mb-4 text-[17px] font-semibold">Details</h2>
               <dl className="grid grid-cols-[120px_minmax(0,1fr)] gap-y-3">
                 <dt className="text-muted">Client</dt><dd><Link href={`/clients/${p.client.id}`} className="text-accent hover:underline">{p.client.name}</Link></dd>
                 <dt className="self-center text-muted"><label htmlFor="billing">Billing</label></dt>
@@ -115,7 +115,7 @@ function ProjectView() {
               </dl>
             </Card>
             <ClientAccessCard projectId={id} clientId={p.client.id} onChanged={refresh} />
-            {p.description && <Card className="min-w-0 flex-[1_1_320px] p-6"><h2 className="mb-2 text-lg font-semibold">Description</h2><p className="whitespace-pre-wrap text-ink-2">{p.description}</p></Card>}
+            {p.description && <Card className="min-w-0 flex-[1_1_320px] p-6"><h2 className="mb-2 text-[17px] font-semibold">Description</h2><p className="whitespace-pre-wrap text-ink-2">{p.description}</p></Card>}
           </div>
           <CommentsPanel staff shared={p.visibility === 'CLIENT_VISIBLE'} queryKey={['staff-comments', 'project', id]}
             load={() => api<CommentItem[]>(`/projects/${id}/comments`)} post={(body, visibility) => api(`/projects/${id}/comments`, { body: { body, visibility } })} />

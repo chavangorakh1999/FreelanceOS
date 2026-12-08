@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import { ProposalBadge } from '@/components/status';
-import { Button, Card, Dialog, EmptyState, ErrorNote, Field, Input, PageHeader, Select, Spinner, Table, Td, Th, RowLink, btnSecondary } from '@/components/ui';
+import { Button, Card, Dialog, EmptyState, ErrorNote, Field, Input, PageHeader, Select, Spinner, Table, Td, Th, RowLink, btnSecondary, Toolbar, FilterSelect, SearchPill } from '@/components/ui';
 import { api, ApiError, Client, Engagement, Paged, ProposalSummary, TemplateInfo } from '@/lib/api';
 import { fmtDate, fmtMoney } from '@/lib/format';
 
@@ -30,13 +30,9 @@ function ProposalsView() {
       <PageHeader title="Proposals" subtitle="Priced offers, versioned so you always know exactly what the client saw."
         actions={<><Link href="/estimator" className={btnSecondary}>Price calculator</Link><Button variant="primary" onClick={() => router.push('/proposals?new=1')}>New proposal</Button></>} />
       <Card className="py-6" aria-label="Proposals">
-        <div className="flex flex-wrap items-end gap-3 px-6 pb-5">
-          <div className="min-w-[220px] flex-1"><Field label="Search">{(id) => <Input id={id} type="search" placeholder="Title, number or client" value={q} onChange={(e) => setQ(e.target.value)} />}</Field></div>
-          <div className="w-52"><Field label="Status">{(id) => (
-            <Select id={id} value={status} onChange={(e) => setStatus(e.target.value)}>
+        <Toolbar><SearchPill label="Search" placeholder="Title, number or client" value={q} onChange={(e) => setQ(e.target.value)} /><FilterSelect label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
               <option value="">All</option><option value="DRAFT">Draft</option><option value="SHARED">Shared</option><option value="ACCEPTED">Accepted</option><option value="CHANGES_REQUESTED">Changes requested</option><option value="REJECTED">Rejected</option>
-            </Select>)}</Field></div>
-        </div>
+            </FilterSelect></Toolbar>
         <ErrorNote error={list.error} />
         {list.isLoading ? <Spinner /> : list.data?.items.length === 0 ? (
           <EmptyState title={filtered ? 'No proposals match' : 'No proposals yet'} body={filtered ? 'Try a different search or status.' : 'Create a proposal from a template, price it, then share the exact version with your client.'}

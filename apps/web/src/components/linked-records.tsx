@@ -10,7 +10,7 @@ export function LinkedRecords({ rows, title = 'Linked records' }: { rows: { kind
       <ul className="flex flex-col">
         {rows.map((r) => (
           <li key={r.href}>
-            <Link href={r.href} className="group -mx-2 flex items-center gap-3 rounded-control px-2 py-2 hover:bg-paper-2">
+            <Link href={r.href} className="group -mx-2 flex items-center gap-3 rounded-control px-2 py-2 hover:bg-sunken">
               <span className="min-w-0 flex-1"><span className="block text-[12px] text-muted">{r.kind}</span><span className="block truncate font-medium group-hover:underline">{r.label}</span></span>
               {r.status}
               <ChevronRight size={16} aria-hidden="true" className="shrink-0 text-muted" />
