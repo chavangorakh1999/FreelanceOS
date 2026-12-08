@@ -65,6 +65,21 @@ export const tabPill = (on: boolean) => cx('inline-flex h-10 shrink-0 items-cent
 export const tabList = 'flex flex-wrap gap-2';
 
 /** Pill tabs: separate white pills, the selected one glossy black, with an optional count (design system: Tabs). */
+/**
+ * Arrow keys, Home and End for a row of tabs or radios: put it on the tablist (or radiogroup). Focus moves and the newly
+ * focused one is activated, as the ARIA pattern for automatic activation describes.
+ */
+export function onRovingKeys(e: React.KeyboardEvent<HTMLElement>) {
+  const items = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="tab"],[role="radio"]')];
+  const i = items.indexOf(document.activeElement as HTMLElement);
+  if (i < 0) return;
+  const n = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? i + 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : null;
+  if (n == null) return;
+  e.preventDefault();
+  const next = items[(n + items.length) % items.length]!;
+  next.focus(); next.click();
+}
+
 export function PillTabs<K extends string>({ label, tabs, value, onChange, className }: { label: string; tabs: { key: K; label: string; count?: number; badge?: React.ReactNode }[]; value: K; onChange: (k: K) => void; className?: string }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const move = (i: number) => { const n = (i + tabs.length) % tabs.length; refs.current[n]?.focus(); onChange(tabs[n]!.key); };

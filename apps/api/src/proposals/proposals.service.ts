@@ -15,6 +15,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { NumberSequenceService } from '../sequences/number-sequence.service';
 import { TemplatesService } from '../templates/templates.service';
 import { adoptAcceptedProposal, projectForNewRecord } from '../projects/records';
+import { BillingScheduleService } from '../finance/billing-schedule.service';
 import { CreateProposalDto, DecisionDto, ListProposalsQuery, SaveVersionDto } from './proposals.dto';
 
 type Tx = Prisma.TransactionClient;
@@ -63,8 +64,7 @@ export class ProposalsService {
     private readonly seq: NumberSequenceService,
     private readonly templates: TemplatesService,
     private readonly pdf: PdfService,
-    private readonly notify: NotificationsService, private readonly branding: BrandingService,
-  ) {}
+    private readonly notify: NotificationsService, private readonly branding: BrandingService, private readonly schedule: BillingScheduleService) {}
 
   // ───────── reads ─────────
 
@@ -137,7 +137,11 @@ export class ProposalsService {
       if (dto.templateId && !tpl && !dto.quick) throw notFound('Template');
       const raw = (dto.quick ? await this.quickBody(tx, a.workspaceId, client.name, engagementId, dto.title, billing) : tpl?.body ?? {}) as Record<string, unknown>;
       // No template of the project's type: keep its text, but bill the way the project is billed.
-      const fitted = best && !best.matches ? { ...raw, pricingModel: billing, paymentTerms: termsFor(billing) } : raw;
+      // A milestone project's own milestones become the payments, one each, unless a template was picked by name.
+      const milestones = billing === 'MILESTONE' && project && !dto.templateId
+        ? (await tx.milestone.findMany({ where: { projectId: project.id, workspaceId: a.workspaceId }, orderBy: [{ position: 'asc' }, { createdAt: 'asc' }], select: { name: true } })).map((m) => m.name)
+        : [];
+      const fitted = (best && !best.matches) || milestones.length > 0 ? { ...raw, pricingModel: billing, paymentTerms: termsFor(billing, milestones) } : raw;
       const body = fitted as { pricingModel?: string; currency?: string; sections?: { kind: string; title: string; body: string }[]; paymentTerms?: { label: string; kind: string; percentageBps?: number; dueInDays?: number }[]; lineItems?: { description: string; quantity: string; unitLabel?: string; unitRate: string; discountBps?: number; taxBps?: number }[] };
       const ws = await tx.workspace.findUniqueOrThrow({ where: { id: a.workspaceId }, select: { defaultCurrency: true, name: true } });
       const currency = dto.currency ?? body.currency ?? ws.defaultCurrency;
@@ -310,7 +314,11 @@ export class ProposalsService {
         data: { workspaceId: a.workspaceId, proposalId: id, versionId: v.id, decision: dto.decision, channel: dto.channel, decidedAt, recordedById: a.portalUserId ? null : a.userId, decidedByPortalUserId: a.portalUserId ?? null, note: dto.note },
       });
       await tx.proposal.update({ where: { id }, data: { status: dto.decision, ...(dto.decision === 'ACCEPTED' ? { acceptedVersionId: v.id } : {}) } });
-      if (dto.decision === 'ACCEPTED') await adoptAcceptedProposal(tx, a.workspaceId, id);
+      if (dto.decision === 'ACCEPTED') {
+        await adoptAcceptedProposal(tx, a.workspaceId, id);
+        // The agreed payment terms become draft invoices, released when the freelancer chooses.
+        await this.schedule.fromProposal(tx, a, id);
+      }
       await this.audit.record(tx, {
         workspaceId: a.workspaceId, actorId: a.userId, actorType: a.portalUserId ? 'CLIENT_CONTACT' : 'USER', action: `proposal.${dto.decision.toLowerCase()}`, targetType: 'proposal', targetId: id, objectVersion: n, ip: a.ip,
         metadata: { channel: dto.channel, total: v.totalMinor.toString(), currency: v.currency, decisionId: decision.id },

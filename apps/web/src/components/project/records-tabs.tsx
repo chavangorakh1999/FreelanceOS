@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { NewInvoiceDialog } from '@/components/finance/new-invoice';
+import { BillingSchedule } from '@/components/finance/billing-schedule';
 import { AgreementBadge, InvoiceBadge, ProposalBadge } from '@/components/status';
 import { Button, Card, Dialog, EmptyState, ErrorNote, Field, Input, RowLink, Select, Spinner, Table, Td, Th, btnSecondary } from '@/components/ui';
 import { AgreementSummary, api, InvoiceSummary, Paged, ProjectDetail, ProposalSummary, TemplateInfo } from '@/lib/api';
@@ -143,6 +144,7 @@ export function InvoicesTab({ project, closed }: { project: ProjectDetail; close
   return (
     <div className="flex flex-col gap-6">
     <ProfitCard projectId={project.id} />
+    <BillingSchedule projectId={project.id} clientId={project.client.id} closed={closed} />
     <Card className="py-6" aria-labelledby="pi-h">
       <div className="flex flex-wrap items-center justify-between gap-3 px-6 pb-4"><h2 id="pi-h" className="text-[17px] font-semibold">Invoices</h2>{list.data?.items.length ? action : null}</div>
       <ErrorNote error={list.error} />
@@ -161,7 +163,7 @@ export function InvoicesTab({ project, closed }: { project: ProjectDetail; close
             </RowLink>))}
           </tbody>
         </Table>)}
-      <NewInvoiceDialog open={creating} onClose={() => { setCreating(false); void qc.invalidateQueries({ queryKey: ['invoices'] }); }} defaultClientId={project.client.id} defaultProjectId={project.id} />
+      <NewInvoiceDialog open={creating} onClose={() => { setCreating(false); void qc.invalidateQueries({ queryKey: ['invoices'] }); void qc.invalidateQueries({ queryKey: ['billing-schedule'] }); }} defaultClientId={project.client.id} defaultProjectId={project.id} />
     </Card>
     <ExpenseList projectId={project.id} closed={project.status === 'CANCELLED'} />
     </div>

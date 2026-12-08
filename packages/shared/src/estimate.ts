@@ -234,19 +234,42 @@ export function calculateEstimate(input: EstimateInput): EstimateResult {
   };
 }
 
-/** The estimate as proposal line items: one per feature plus testing, management and contingency, each priced in hours. */
-export function estimateToProposalLines(input: EstimateInput, r: EstimateResult) {
+/**
+ * The estimate as proposal line items, priced the way the client will pay:
+ * - HOURLY: one line per feature plus testing, management and contingency, each as hours × your rate.
+ * - FIXED: one fixed-price line per deliverable; testing, management and contingency are folded into each deliverable's
+ *   price by its share of the build, so the client sees what each thing costs, not your overheads.
+ * - MILESTONE: one fixed-price line per delivery phase (the same phases as the payment plan), listing what it delivers.
+ * Fixed and phase prices add up exactly to the hourly total; the last line takes any rounding.
+ */
+export function estimateToProposalLines(input: EstimateInput, r: EstimateResult, pricing: 'HOURLY' | 'FIXED' | 'MILESTONE' = 'HOURLY') {
   const rate = toDecimalString(r.billedRate);
   // A percentage or fixed amount off the whole becomes the same percentage on every line (fixed amounts to 0.01%).
   const discountBps = input.discount.kind === 'percent' ? input.discount.bps
     : input.discount.kind === 'amount' && r.gross.amountMinor > 0n ? Number(divRound(r.discount.amountMinor * 10_000n, r.gross.amountMinor)) : 0;
-  const line = (description: string, hours: number) => ({ description, quantity: String(hours), unitLabel: 'hours', unitRate: rate, discountBps, taxBps: input.taxBps });
-  return [
-    ...r.lines.filter((l) => l.hours > 0).map((l) => line(l.qty > 1 || l.unit ? `${l.name} (${l.qty} ${l.unit ?? 'unit'}${l.qty === 1 ? '' : 's'})` : l.name, l.hours)),
-    ...(r.qaHours > 0 ? [line('Testing and fixes', r.qaHours)] : []),
-    ...(r.pmHours > 0 ? [line('Project management and communication', r.pmHours)] : []),
-    ...(r.contingencyHours > 0 ? [line('Contingency for unknowns', r.contingencyHours)] : []),
-  ];
+  const named = (l: EstimateLine) => (l.qty > 1 || l.unit ? `${l.name} (${l.qty} ${l.unit ?? 'unit'}${l.qty === 1 ? '' : 's'})` : l.name);
+  if (pricing === 'HOURLY') {
+    const line = (description: string, hours: number) => ({ description, quantity: String(hours), unitLabel: 'hours', unitRate: rate, discountBps, taxBps: input.taxBps });
+    return [
+      ...r.lines.filter((l) => l.hours > 0).map((l) => line(named(l), l.hours)),
+      ...(r.qaHours > 0 ? [line('Testing and fixes', r.qaHours)] : []),
+      ...(r.pmHours > 0 ? [line('Project management and communication', r.pmHours)] : []),
+      ...(r.contingencyHours > 0 ? [line('Contingency for unknowns', r.contingencyHours)] : []),
+    ];
+  }
+  // Fixed prices: the whole job at the billed rate, shared out by build hours.
+  const whole = divRound(BigInt(Math.round(r.totalHours * 2)) * r.billedRate.amountMinor, 2n);
+  const parts: { description: string; hours: number }[] = pricing === 'MILESTONE'
+    ? phaseGroups(r).map((p) => ({ description: `${p.name}: ${p.items.join(', ')}`, hours: p.hours }))
+    : r.lines.filter((l) => l.hours > 0).map((l) => ({ description: named(l), hours: l.hours }));
+  const build = parts.reduce((a, x) => a + x.hours, 0);
+  if (build <= 0) return [];
+  let left = whole;
+  return parts.map((x, i) => {
+    const amount = i === parts.length - 1 ? left : divRound(whole * BigInt(Math.round(x.hours * 2)), BigInt(Math.round(build * 2)));
+    left -= amount;
+    return { description: x.description.slice(0, 500), quantity: '1', unitLabel: pricing === 'MILESTONE' ? 'phase' : 'item', unitRate: toDecimalString(money(amount, r.billedRate.currency)), discountBps, taxBps: input.taxBps };
+  });
 }
 
 // ───────── payment plans ─────────
@@ -288,22 +311,36 @@ function splitBps(total: number, weights: number[]): number[] {
 const PHASE_LABEL = (g: EstimateGroup | 'Other') => g === 'Planning and design' ? 'Planning and design approved' : g === 'Launch' ? 'Launch' : g === 'Other' ? 'Additional work delivered' : `${g} delivered`;
 const GROUP_ORDER: (EstimateGroup | 'Other')[] = ['Planning and design', 'Website', 'Accounts and payments', 'Web app', 'E-commerce', 'Mobile app', 'AI services', 'Other', 'Launch'];
 
-/** Phases of the work in delivery order with their build hours; phases under 10% of the build join the next one. */
-export function estimatePhases(r: EstimateResult): { label: string; hours: number }[] {
-  const by = new Map<EstimateGroup | 'Other', number>();
-  for (const l of r.lines) by.set(l.group ?? 'Other', (by.get(l.group ?? 'Other') ?? 0) + l.hours);
-  const phases = GROUP_ORDER.filter((g) => (by.get(g) ?? 0) > 0).map((g) => ({ label: PHASE_LABEL(g), hours: by.get(g)! }));
+const PHASE_NAME = (g: EstimateGroup | 'Other') => (g === 'Other' ? 'Additional work' : g);
+
+/** Phases with the groups and features in each: phases under 10% of the build join the next one; a small last one joins the one before. */
+function phaseGroups(r: EstimateResult): { label: string; name: string; hours: number; items: string[] }[] {
+  const by = new Map<EstimateGroup | 'Other', { hours: number; items: string[] }>();
+  for (const l of r.lines) {
+    if (l.hours <= 0) continue;
+    const g = by.get(l.group ?? 'Other') ?? { hours: 0, items: [] };
+    g.hours += l.hours; g.items.push(l.name); by.set(l.group ?? 'Other', g);
+  }
+  const phases = GROUP_ORDER.filter((g) => (by.get(g)?.hours ?? 0) > 0).map((g) => ({ label: PHASE_LABEL(g), name: PHASE_NAME(g), ...by.get(g)! }));
   const total = phases.reduce((a, p) => a + p.hours, 0);
-  const merged: { label: string; hours: number }[] = [];
-  let carry = 0;
+  const merged: { label: string; name: string; hours: number; items: string[] }[] = [];
+  let carry: { hours: number; items: string[]; names: string[] } = { hours: 0, items: [], names: [] };
   for (const [i, p] of phases.entries()) {
     const last = i === phases.length - 1;
-    if (!last && (p.hours + carry) / total < 0.1) { carry += p.hours; continue; }
-    merged.push({ label: p.label, hours: p.hours + carry }); carry = 0;
+    if (!last && (p.hours + carry.hours) / total < 0.1) { carry = { hours: carry.hours + p.hours, items: [...carry.items, ...p.items], names: [...carry.names, p.name] }; continue; }
+    merged.push({ label: p.label, name: [...carry.names, p.name].join(' and '), hours: p.hours + carry.hours, items: [...carry.items, ...p.items] });
+    carry = { hours: 0, items: [], names: [] };
   }
-  // A small final phase (often Launch) folds back into the one before it.
-  if (merged.length > 1 && merged.at(-1)!.hours / total < 0.1) { const tail = merged.pop()!; merged.at(-1)!.hours += tail.hours; merged.at(-1)!.label = `${merged.at(-1)!.label} and ${tail.label.toLowerCase()}`; }
+  if (merged.length > 1 && merged.at(-1)!.hours / total < 0.1) {
+    const tail = merged.pop()!; const prev = merged.at(-1)!;
+    prev.hours += tail.hours; prev.label = `${prev.label} and ${tail.label.toLowerCase()}`; prev.name = `${prev.name} and ${tail.name.toLowerCase()}`; prev.items.push(...tail.items);
+  }
   return merged;
+}
+
+/** Phases of the work in delivery order with their build hours (the milestone payment plan pays one per phase). */
+export function estimatePhases(r: EstimateResult): { label: string; hours: number }[] {
+  return phaseGroups(r).map(({ label, hours }) => ({ label, hours }));
 }
 
 const ofTotal = (r: EstimateResult, bps: number) => money(divRound(r.total.amountMinor * BigInt(bps), 10_000n), r.total.currency);

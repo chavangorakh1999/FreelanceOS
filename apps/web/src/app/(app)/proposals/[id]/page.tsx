@@ -86,6 +86,8 @@ export default function ProposalPage() {
               ...p.agreements.map((a) => ({ kind: 'Agreement', label: a.number, href: `/agreements/${a.id}`, status: <AgreementBadge status={a.status} /> })),
               ...p.projects.map((x) => ({ kind: 'Project', label: x.name, href: `/projects/${x.id}`, status: <ProjectBadge status={x.status} /> })),
             ]} />
+            {p.status === 'ACCEPTED' && (p.project ?? p.projects[0]) && <p className="mt-3 text-[13px] text-ink-2">Its payment terms are drafted as invoices. Release each one from the <Link className="text-lilac-ink underline" href={`/projects/${(p.project ?? p.projects[0])!.id}?tab=invoices`}>project’s billing schedule</Link> when it falls due.</p>}
+            {p.status === 'ACCEPTED' && !p.project && p.projects.length === 0 && <p className="mt-3 text-[13px] text-ink-2">Its payment terms are drafted as invoices. They move into the project when you start it, and can be released from there.</p>}
             {p.status === 'ACCEPTED' && <p className="mt-3 text-[13px] text-muted">An accepted proposal is final. To change terms, duplicate it as a replacement or handle the change through a change request.</p>}
           </Card>
 
@@ -293,7 +295,8 @@ function DraftEditor({ proposalId, clientId, version: v, onChanged }: { proposal
       </Card>
 
       <Card className="p-6" aria-labelledby="terms-h">
-        <h2 id="terms-h" className="mb-4 text-[17px] font-semibold">Payment terms</h2>
+        <h2 id="terms-h" className="mb-1 text-[17px] font-semibold">Payment terms</h2>
+        <p className="mb-4 text-[13px] text-ink-2">Each payment with a percentage or amount becomes one draft invoice when the client accepts; you release it when it falls due. Hourly terms are invoiced from the time you log.</p>
         <div className="flex flex-col gap-3">
           {terms.map((t, i) => (
             <div key={i} className="grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] items-end gap-3">

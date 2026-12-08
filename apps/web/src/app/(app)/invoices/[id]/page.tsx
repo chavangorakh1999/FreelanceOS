@@ -49,7 +49,7 @@ export default function InvoicePage() {
       <title>{`${inv.number ?? 'Draft invoice'}, FreelanceOS`}</title>
       <Crumbs items={inv.project ? [{ label: 'Projects', href: '/projects' }, { label: inv.project.name, href: `/projects/${inv.project.id}?tab=invoices` }, { label: inv.number ?? 'Draft invoice' }] : [{ label: 'Finance', href: '/finance' }, { label: 'Invoices', href: '/finance?tab=invoices' }, { label: inv.number ?? 'Draft invoice' }]} />
       <PageHeader title={inv.number ?? 'Draft invoice'}
-        subtitle={<>{inv.client.name}{inv.project && <>, <Link href={`/projects/${inv.project.id}`} className="hover:underline">{inv.project.name}</Link></>}{inv.milestone && <>, {inv.milestone.name}</>}{inv.changeRequest && <>, <Link href={`/change-requests/${inv.changeRequest.id}`} className="hover:underline">{inv.changeRequest.number}</Link></>}</>}
+        subtitle={<>{inv.client.name}{inv.project && <>, <Link href={`/projects/${inv.project.id}`} className="hover:underline">{inv.project.name}</Link></>}{inv.milestone && <>, {inv.milestone.name}</>}{inv.changeRequest && <>, <Link href={`/change-requests/${inv.changeRequest.id}`} className="hover:underline">{inv.changeRequest.number}</Link></>}{inv.scheduledFrom && <>, {inv.scheduledFrom.label}{inv.scheduledFrom.share && ` (${inv.scheduledFrom.share})`} of <Link href={`/proposals/${inv.scheduledFrom.proposal.id}`} className="hover:underline">{inv.scheduledFrom.proposal.number}</Link></>}</>}
         actions={<div className="flex flex-wrap items-center gap-2">
           <InvoiceBadge status={inv.status} />
           {!draft && <Badge icon={<Lock size={14} aria-hidden="true" />}>Issued, locked</Badge>}

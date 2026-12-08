@@ -9,7 +9,7 @@ import { Suspense, useState } from 'react';
 import { NewInvoiceDialog } from '@/components/finance/new-invoice';
 import { RecordPaymentDialog } from '@/components/finance/record-payment';
 import { InvoiceBadge } from '@/components/status';
-import { Badge, Button, Card, EmptyState, ErrorNote, Field, PageHeader, Select, Spinner, Stat, Table, Td, Th, RowLink, QuickLookButton, tabList, tabPill, Toolbar, FilterSelect } from '@/components/ui';
+import { Badge, Button, Card, EmptyState, ErrorNote, Field, PageHeader, Select, Spinner, Stat, Table, Td, Th, RowLink, QuickLookButton, tabList, tabPill, Toolbar, FilterSelect, onRovingKeys } from '@/components/ui';
 import { api, FinanceOverview, InvoiceSummary, Paged, PaymentSummary } from '@/lib/api';
 import { fmtDate, fmtMoney } from '@/lib/format';
 
@@ -35,9 +35,9 @@ function FinanceView() {
       <title>Finance, FreelanceOS</title>
       <PageHeader title="Finance" subtitle="Invoices, payments and what you are owed. Every figure is derived from the records behind it."
         actions={<><Button onClick={() => setRecording(true)}>Record payment</Button><Button variant="primary" onClick={() => router.replace(`/finance?tab=invoices&new=1`)}>New invoice</Button></>} />
-      <div role="tablist" aria-label="Finance sections" className={tabList}>
+      <div role="tablist" aria-label="Finance sections" onKeyDown={onRovingKeys} className={tabList}>
         {TABS.map(([k, name]) => (
-          <button key={k} role="tab" type="button" aria-selected={tab === k} onClick={() => go(k)}
+          <button key={k} role="tab" type="button" aria-selected={tab === k} tabIndex={tab === k ? 0 : -1} onClick={() => go(k)}
             className={tabPill(tab === k)}>{name}</button>))}
       </div>
       {tab === 'overview' && <Overview />}

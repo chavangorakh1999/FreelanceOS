@@ -16,7 +16,7 @@ import { TimeTab } from '@/components/project/time-tab';
 import { AgreementsTab, InvoicesTab, NextStep, ProposalsTab } from '@/components/project/records-tabs';
 import { ClientAccessCard } from '@/components/project/client-access';
 import { ProjectBadge, ScopeBadge } from '@/components/status';
-import { Button, Card, Dialog, ErrorNote, PageHeader, Select, Spinner, Stat, Chip, tabList, tabPill } from '@/components/ui';
+import { Button, Card, Dialog, ErrorNote, PageHeader, Select, Spinner, Stat, Chip, tabList, tabPill, onRovingKeys } from '@/components/ui';
 import { api, ProjectDetail, ProjectStatus, unlessNotFound } from '@/lib/api';
 import { fmtDate } from '@/lib/format';
 import type { CommentItem } from '@/lib/portal-api';
@@ -63,24 +63,24 @@ function ProjectView() {
             <option value="">Change status…</option>{NEXT[p.status].map((s) => <option key={s} value={s}>{label(s)}</option>)}</Select>}</div>} />
       {closed && <p className="rounded-[18px] px-4 py-3 text-sm bg-lilac-50 text-lilac-ink">This project is {p.status.toLowerCase()}. Everything is preserved and read-only.</p>}
 
-      <div role="tablist" aria-label="Project sections" className={tabList}>
+      <div role="tablist" aria-label="Project sections" onKeyDown={onRovingKeys} className={tabList}>
         {SECTIONS.map(([k, name]) => {
           const on = sectionOf(tab) === k;
           // Deal opens where the project is: the proposal until there is an agreed scope, then the scope.
           const target: Tab = k === 'deal' ? (p.openChangeRequests > 0 ? 'changes' : p.baseline ? 'scope' : 'proposals') : k;
           return (
-            <button key={k} role="tab" type="button" aria-selected={on} onClick={() => go(target)}
+            <button key={k} role="tab" type="button" aria-selected={on} tabIndex={on ? 0 : -1} onClick={() => go(target)}
               className={tabPill(on)}>
               {name}{k === 'deal' && p.openChangeRequests > 0 && <Chip n={p.openChangeRequests} on={on} label={`${p.openChangeRequests} open change requests`} />}
             </button>);
         })}
       </div>
       {DEAL.includes(tab) && (
-        <div role="tablist" aria-label="Deal steps" className="-mt-2 flex flex-wrap items-center gap-1 text-sm">
+        <div role="tablist" aria-label="Deal steps" onKeyDown={onRovingKeys} className="-mt-2 flex flex-wrap items-center gap-1 text-sm">
           {DEAL.map((k, i) => (
             <span key={k} className="flex items-center gap-1">
               {i > 0 && <ChevronRight size={14} aria-hidden="true" className="text-muted" />}
-              <button role="tab" type="button" aria-selected={tab === k} onClick={() => go(k)}
+              <button role="tab" type="button" aria-selected={tab === k} tabIndex={tab === k ? 0 : -1} onClick={() => go(k)}
                 className={`h-8 rounded-control px-3 font-medium ${tab === k ? 'bg-sunken text-ink' : 'text-muted hover:bg-sunken hover:text-ink'}`}>
                 {TABS.find(([t]) => t === k)![1]}{k === 'changes' && p.openChangeRequests > 0 && <span className="ml-1.5 text-warn-ink">{p.openChangeRequests}</span>}
               </button>

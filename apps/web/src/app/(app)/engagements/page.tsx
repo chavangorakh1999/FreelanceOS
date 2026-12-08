@@ -54,7 +54,7 @@ function EngagementsView() {
                   <h2 className={`flex h-10 items-center gap-2 self-start rounded-full pl-4 pr-2 text-[13px] font-medium ${s.kind === 'WON' ? 'bg-mint-50 text-mint-ink' : s.kind === 'LOST' ? 'bg-danger-soft text-danger' : 'bg-card shadow-[inset_0_0_0_1px_var(--line)]'}`}>{s.name}<Chip n={col.length} /></h2>
                   {col.map((e) => (
                     // Drag a card onto another column to move it; the stage select stays as the keyboard/touch path.
-                    <article key={e.id} draggable onDragStart={() => setDragged(e)} onDragEnd={() => { setDragged(null); setOver(null); }}
+                    <article key={e.id} draggable onDragStart={(ev) => { ev.dataTransfer.setData('text/lead', e.id); ev.dataTransfer.effectAllowed = 'move'; setDragged(e); }} onDragEnd={() => { setDragged(null); setOver(null); }}
                       className={`relative flex cursor-grab flex-col gap-2.5 rounded-[18px] bg-card p-4 shadow-card transition-transform duration-100 hover:-translate-y-px active:cursor-grabbing ${dragged?.id === e.id ? 'opacity-50' : ''}`}>
                       {/* The whole card opens the engagement; the stage control sits above the link layer. */}
                       <Link href={`/engagements/${e.id}`} draggable={false} className="text-[15px] font-semibold leading-snug tracking-[-0.01em] after:absolute after:inset-0 after:rounded-[18px]">{e.title}</Link>

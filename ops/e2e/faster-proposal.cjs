@@ -44,7 +44,10 @@ const ok = (m) => console.log('✓ ' + m);
   await p.getByRole('button', { name: /^Use in PROP/ }).click(); await p.waitForURL(/proposals\/[0-9a-f-]{36}$/);
   await p.getByLabel(/^Line \d+ description$/).first().waitFor();
   const descs = await p.getByLabel(/^Line \d+ description$/).evaluateAll((els) => els.map((e) => e.value));
-  if (!descs.includes('Testing and fixes') || await p.getByLabel('Pricing model').inputValue() !== 'MILESTONE') throw new Error('calculator pricing not applied: ' + descs.join(' | '));
+  // Paid by milestone: one fixed-price line per delivery phase, and one payment per phase after the deposit.
+  if (descs.length < 2 || !descs.every((d) => /^[^:]+: /.test(d)) || await p.getByLabel('Pricing model').inputValue() !== 'MILESTONE') throw new Error('calculator pricing not applied: ' + descs.join(' | '));
+  const payTerms = await p.getByLabel(/^Term \d+$/).count();
+  if (payTerms !== descs.length + 1) throw new Error(`expected a deposit plus one payment per phase (${descs.length + 1}), got ${payTerms}`);
   await p.getByText('Percentages total 100%').waitFor();
   await p.screenshot({ path: `${out}/02-repriced.png`, fullPage: true });
   ok('the calculator re-prices the draft: its lines, milestone payment terms and pricing model replace the old ones, text kept');

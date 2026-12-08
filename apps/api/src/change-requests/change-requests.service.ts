@@ -11,6 +11,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { NumberSequenceService } from '../sequences/number-sequence.service';
 import { copyScopeVersion } from '../scope/scope.service';
 import { AddendumDto, AssessmentDto, ChangeDecisionDto, CreateChangeRequestDto, WithdrawDto } from './change-requests.dto';
+import { BillingScheduleService } from '../finance/billing-schedule.service';
 
 type Tx = Prisma.TransactionClient;
 const OPEN: ChangeRequestStatus[] = ['SUBMITTED', 'NEEDS_CLARIFICATION', 'ASSESSED'];
@@ -22,7 +23,7 @@ const presentAssessment = (x: ChangeRequestAssessment) => {
 
 @Injectable()
 export class ChangeRequestsService {
-  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly seq: NumberSequenceService, private readonly notify: NotificationsService) {}
+  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly seq: NumberSequenceService, private readonly notify: NotificationsService, private readonly schedule: BillingScheduleService) {}
 
   /** Every change request in the workspace, newest first — backs the "Scope & Changes" overview. */
   async listAll(a: AuthContext, status?: ChangeRequestStatus) {
@@ -151,6 +152,8 @@ export class ChangeRequestsService {
       // Compare-and-set so two simultaneous decisions cannot both apply.
       const claimed = await tx.changeRequest.updateMany({ where: { id, status: { in: OPEN } }, data: { status: next, ...(resultingScopeVersionId ? { resultingScopeVersionId, addendumStatus } : {}) } });
       if (claimed.count !== 1) throw new DomainError('ALREADY_DECIDED', 'This change request was decided a moment ago', 409);
+      // An approved change with a cost is billed from the schedule: one draft invoice, released when the freelancer chooses.
+      if (next === 'APPROVED') await this.schedule.fromChange(tx, a, id);
       const decision = await tx.changeRequestDecision.create({ data: { workspaceId: a.workspaceId, changeRequestId: id, party: dto.party, decision: dto.decision, channel: dto.channel, decidedAt, recordedById: a.portalUserId ? null : a.userId, decidedByPortalUserId: a.portalUserId ?? null, note: dto.note } });
       await this.audit.record(tx, { workspaceId: a.workspaceId, actorId: a.userId, actorType: a.portalUserId ? 'CLIENT_CONTACT' : 'USER', action: `change_request.${dto.party.toLowerCase()}_${dto.decision.toLowerCase()}`, targetType: 'change_request', targetId: id, ip: a.ip, metadata: { number: cr.number, channel: dto.channel, status: next, resultingScopeVersionId: resultingScopeVersionId ?? null } });
       if (a.portalUserId) await this.tellStaff(tx, a, cr, `${dto.decision === 'APPROVED' ? 'approved' : dto.decision === 'REJECTED' ? 'declined' : 'asked a question about'}`, `decided:${decision.id}`);

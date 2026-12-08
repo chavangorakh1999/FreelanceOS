@@ -218,6 +218,9 @@ export default function EstimatorPage() {
                   </li>))}
               </ul>)}
             {payments && <p className="text-[12px] text-muted">{payments.description}</p>}
+            {payments && <p className="text-[12px] text-ink-2">{payments.pricingModel === 'HOURLY'
+              ? 'The proposal lists each feature in hours at your rate. Invoices come from the hours you log.'
+              : `The proposal prices ${payments.pricingModel === 'MILESTONE' ? 'each phase' : 'each deliverable'} at a fixed amount. When the client accepts, ${payments.terms.length === 1 ? 'one draft invoice is' : `${payments.terms.length} draft invoices are`} created, one per payment, for you to release as each falls due.`}</p>}
           </Card>
         </aside>
       </div>
@@ -265,12 +268,12 @@ function ProposalDialog({ input, result, payments, projectId: fixed, onClose }: 
       const basis = input.basis === 'low' ? 'the low end of' : input.basis === 'high' ? 'the high end of' : 'a weighted average of';
       await api(`/proposals/${p.id}/versions/1`, { method: 'PUT', body: {
         pricingModel: payments.pricingModel, currency: input.currency,
-        summary: `Estimated at ${result.totalHours} hours, including testing, project management and a contingency for unknowns. ${payments.description}`,
+        summary: payments.pricingModel === 'HOURLY' ? `Estimated at ${result.totalHours} hours, including testing, project management and a contingency for unknowns. ${payments.description}` : payments.description,
         sections: [
           { kind: 'SCOPE', title: 'Scope', body: result.lines.map((l) => `- ${l.name}${l.qty > 1 ? ` (${l.qty})` : ''}`).join('\n') },
           { kind: 'ASSUMPTIONS', title: 'How this was estimated', body: `Hours per item use ${basis} published industry ranges, adjusted where noted. Testing, project management and contingency are added as a share of the build. Work beyond this scope is quoted separately through a change request.` },
         ],
-        lineItems: estimateToProposalLines(input, result),
+        lineItems: estimateToProposalLines(input, result, payments.pricingModel),
         paymentTerms: payments.terms,
       } });
       return p.id;
@@ -284,7 +287,7 @@ function ProposalDialog({ input, result, payments, projectId: fixed, onClose }: 
         {fixed && chosen ? <p className="text-ink-2">For <strong>{chosen.name}</strong>, {chosen.client.name}.</p>
           : <Field label="Project" hint="Start a project from its lead first if it is not listed.">{(id, d) => <Select id={id} aria-describedby={d} value={projectId} onChange={(e) => { setProjectId(e.target.value); setTitle(''); }}><option value="">Choose a project…</option>{open.map((p) => <option key={p.id} value={p.id}>{p.name}, {p.client.name}</option>)}</Select>}</Field>}
         <Field label="Proposal title">{(id) => <Input id={id} value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Website rebuild" />}</Field>
-        <p className="text-[13px] text-muted">{estimateToProposalLines(input, result).length} hourly lines totalling {fm(result.total)}. {payments.description} It opens as a draft you can edit before sharing.</p>
+        <p className="text-[13px] text-muted">{linesText(estimateToProposalLines(input, result, payments.pricingModel).length, payments.pricingModel)} totalling {fm(result.total)}. {payments.description} It opens as a draft you can edit before sharing.</p>
         <ErrorNote error={create.error} />
       </form>
     </Dialog>
@@ -303,7 +306,7 @@ function UseInProposal({ proposal, input, result, payments }: { proposal: Propos
         pricingModel: payments!.pricingModel, currency: input!.currency, validUntil: v.validUntil ? v.validUntil.slice(0, 10) : null,
         summary: v.summary ?? `Estimated at ${result!.totalHours} hours. ${payments!.description}`,
         sections: v.sections.map((x) => ({ kind: x.kind, title: x.title, body: x.body })),
-        lineItems: estimateToProposalLines(input!, result!), paymentTerms: payments!.terms,
+        lineItems: estimateToProposalLines(input!, result!, payments!.pricingModel), paymentTerms: payments!.terms,
       } });
     },
     // The proposal page must load the new pricing, not a cached copy.
@@ -316,4 +319,10 @@ function UseInProposal({ proposal, input, result, payments }: { proposal: Propos
       {use.error ? <ErrorNote error={use.error} /> : <span className="text-[12px] text-muted">Replaces its pricing and payment terms; text is kept.</span>}
     </div>
   );
+}
+
+/** How the proposal will be priced, in words: hours for hourly work, phases for milestones, deliverables for a fixed price. */
+function linesText(n: number, model: 'HOURLY' | 'FIXED' | 'MILESTONE') {
+  const what = model === 'HOURLY' ? ['hourly line', 'hourly lines'] : model === 'MILESTONE' ? ['phase priced on delivery', 'phases, each priced on delivery'] : ['fixed-price deliverable', 'fixed-price deliverables'];
+  return `${n} ${n === 1 ? what[0] : what[1]}`;
 }

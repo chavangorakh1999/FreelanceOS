@@ -2,6 +2,7 @@
 
 import { Moon, Sun } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { onRovingKeys } from '@/components/ui';
 
 type Theme = 'light' | 'dark';
 const KEY = 'fos.theme';
@@ -21,12 +22,12 @@ export function ThemeToggle() {
     try { localStorage.setItem(KEY, t); } catch { /* storage unavailable: the choice lasts this visit */ }
   };
   return (
-    <div role="radiogroup" aria-label="Theme" className="groove flex h-10 items-center gap-0.5 rounded-full p-1">
+    <div role="radiogroup" aria-label="Theme" onKeyDown={onRovingKeys} className="groove flex h-10 items-center gap-0.5 rounded-full p-1">
       {(['light', 'dark'] as const).map((t) => {
         const on = theme === t;
         const Icon = t === 'light' ? Sun : Moon;
         return (
-          <button key={t} type="button" role="radio" aria-checked={on} aria-label={t === 'light' ? 'Light theme' : 'Dark theme'} title={t === 'light' ? 'Light theme' : 'Dark theme'} onClick={() => pick(t)}
+          <button key={t} type="button" role="radio" aria-checked={on} tabIndex={on || (theme == null && t === 'light') ? 0 : -1} aria-label={t === 'light' ? 'Light theme' : 'Dark theme'} title={t === 'light' ? 'Light theme' : 'Dark theme'} onClick={() => pick(t)}
             className={`flex size-8 items-center justify-center rounded-full transition-colors ${on ? 'btn-ink' : 'text-muted hover:text-ink'}`}>
             <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
           </button>

@@ -3,6 +3,7 @@
 #   1. portal-flow         owner invites a client; the client accepts, decides, signs, approves, comments, downloads; access is revoked
 #   2. navigation          rows and cards open records, Create menu, client hub tabs, breadcrumbs
 #   3. search-quicklook    ⌘K search, collapsible sidebar, quick-look panels, dashboard period
+#   3b. interactions       sidebar, theme, menus, tabs by keyboard, dialogs, drag and drop, calendars, timer, billing schedule, portal phone bar
 #   4. documents-calendar  upload, versions, sharing, client download on a phone, calendar views and .ics export
 #
 #   E2E_DATABASE_URL=postgresql://user@host:5432/freelanceos_e2e ops/e2e/run.sh        (after `pnpm build`)
@@ -61,5 +62,9 @@ E2E_OUT="$OUT" node "$HERE/cashfree.cjs"
 
 fresh_db; start_api
 E2E_OUT="$OUT" node "$HERE/expenses.cjs"
+
+fresh_db; start_api
+mkdir -p "$OUT/interactions"; node "$HERE/seed.cjs" > "$OUT/interactions/ids.json"
+node "$HERE/interactions.cjs" "$OUT/interactions"
 
 echo "E2E PASSED (screenshots and logs in $OUT)"

@@ -6,12 +6,23 @@ import { CreateInvoiceDto, CreditNoteDto, IssueInvoiceDto, ListInvoicesQuery, Sa
 import { InvoicesService } from './invoices.service';
 import { AllocateDto, CreatePaymentDto, ListPaymentsQuery, OverviewQuery, ReversePaymentDto } from './payments.dto';
 import { PaymentsService } from './payments.service';
+import { BillingScheduleService } from './billing-schedule.service';
+import { IsOptional, IsUUID } from 'class-validator';
+
+class RedraftDto {
+  @IsOptional() @IsUUID() termId?: string;
+  @IsOptional() @IsUUID() changeRequestId?: string;
+}
 
 const uuid = new ParseUUIDPipe();
 
 @Controller()
 export class FinanceController {
-  constructor(private readonly invoices: InvoicesService, private readonly payments: PaymentsService, private readonly finance: FinanceService) {}
+  constructor(private readonly invoices: InvoicesService, private readonly payments: PaymentsService, private readonly finance: FinanceService, private readonly schedule: BillingScheduleService) {}
+
+  /** Every payment the client agreed to (proposal terms, approved changes) and the invoice that bills it. */
+  @Get('projects/:id/billing-schedule') billingSchedule(@Auth() a: AuthContext, @Param('id', uuid) id: string) { return this.schedule.forProject(a, id); }
+  @Post('projects/:id/billing-schedule/draft') redraft(@Auth() a: AuthContext, @Param('id', uuid) id: string, @Body() dto: RedraftDto) { return this.schedule.redraft(a, id, dto); }
 
   @Get('finance/overview') overview(@Auth() a: AuthContext, @Query() q: OverviewQuery) { return this.finance.overview(a, q); }
 
