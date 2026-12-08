@@ -14,6 +14,7 @@ import { CommentsPanel } from '@/components/comments';
 import { LinkedRecords } from '@/components/linked-records';
 import { AgreementBadge, LockedBadge, ProjectBadge, ProposalBadge } from '@/components/status';
 import { Badge, Button, Card, Dialog, ErrorNote, Field, Input, PageHeader, Select, Spinner, Table, Td, Textarea, Th, btnPrimary, btnSecondary } from '@/components/ui';
+import { ConvertCurrencyDialog } from '@/components/finance/convert-currency';
 import { api, ApiError, downloadFile, ProposalDetail, ProposalVersion, unlessNotFound } from '@/lib/api';
 import { fmtDate, fmtDateTime, fmtMoney, trimDecimal } from '@/lib/format';
 import type { CommentItem } from '@/lib/portal-api';
@@ -181,6 +182,7 @@ function DraftEditor({ proposalId, clientId, version: v, onChanged }: { proposal
   const [lines, setLines] = useState<Line[]>(v.lineItems.map((l) => ({ description: l.description, quantity: trimDecimal(l.quantity), unitLabel: l.unitLabel, unitRate: l.unitRate.decimal, discountPct: String(l.discountBps / 100), taxPct: String(l.taxBps / 100) })));
   const [terms, setTerms] = useState<Term[]>(v.paymentTerms.map((t) => ({ label: t.label, kind: t.kind, percent: bpsToPct(t.percentageBps), dueInDays: t.dueInDays == null ? '' : String(t.dueInDays) })));
   const [sharing, setSharing] = useState(false);
+  const [converting, setConverting] = useState<string | null>(null);
 
   const payload = useMemo(() => ({
     pricingModel, currency, validUntil: validUntil || null, summary: summary || undefined,
@@ -244,7 +246,7 @@ function DraftEditor({ proposalId, clientId, version: v, onChanged }: { proposal
         <h2 id="basics-h" className="mb-4 text-[17px] font-semibold">Basics</h2>
         <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-4">
           <Field label="Pricing model">{(id) => <Select id={id} value={pricingModel} onChange={(e) => setPricingModel(e.target.value)}>{PRICING.map((x) => <option key={x} value={x}>{label(x)}</option>)}</Select>}</Field>
-          <Field label="Currency">{(id) => <Select id={id} value={currency} onChange={(e) => setCurrency(e.target.value)}>{CURRENCIES.map((x) => <option key={x}>{x}</option>)}</Select>}</Field>
+          <Field label="Currency">{(id) => <Select id={id} value={currency} onChange={(e) => (lines.some((l) => Number(l.unitRate) > 0) ? setConverting(e.target.value) : setCurrency(e.target.value))}>{CURRENCIES.map((x) => <option key={x}>{x}</option>)}</Select>}</Field>
           <Field label="Valid until" hint="Required to share.">{(id, d) => <Input id={id} aria-describedby={d} type="date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} />}</Field>
         </div>
         <div className="mt-4"><Field label="Summary (optional)">{(id) => <Textarea id={id} rows={2} value={summary} onChange={(e) => setSummary(e.target.value)} />}</Field></div>
@@ -294,6 +296,10 @@ function DraftEditor({ proposalId, clientId, version: v, onChanged }: { proposal
         </div>
       </Card>
 
+      {converting && <ConvertCurrencyDialog from={currency} to={converting} sample={lines.find((l) => Number(l.unitRate) > 0)?.unitRate}
+        onCancel={() => setConverting(null)}
+        onKeepNumbers={() => { setCurrency(converting); setConverting(null); }}
+        onConvert={(conv) => { setLines((ls) => ls.map((l) => ({ ...l, unitRate: conv(l.unitRate) }))); setCurrency(converting); setConverting(null); }} />}
       <Card className="p-6" aria-labelledby="terms-h">
         <h2 id="terms-h" className="mb-1 text-[17px] font-semibold">Payment terms</h2>
         <p className="mb-4 text-[13px] text-ink-2">Each payment with a percentage or amount becomes one draft invoice when the client accepts; you release it when it falls due. Hourly terms are invoiced from the time you log.</p>

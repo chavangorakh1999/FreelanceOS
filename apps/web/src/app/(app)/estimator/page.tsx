@@ -10,6 +10,7 @@ import {
 } from '@freelanceos/shared';
 import { Crumbs } from '@/components/crumbs';
 import { Button, Card, Dialog, ErrorNote, Field, Input, PageHeader, Select, IconButton } from '@/components/ui';
+import { ConvertCurrencyDialog } from '@/components/finance/convert-currency';
 import { api, Paged, ProjectDetail, ProjectSummary, ProposalDetail, ProposalVersion } from '@/lib/api';
 import { fmtMoney } from '@/lib/format';
 
@@ -47,6 +48,7 @@ export default function EstimatorPage() {
   useEffect(() => { if (loaded) try { localStorage.setItem(STORE, JSON.stringify(s)); } catch { /* unavailable */ } }, [s, loaded]);
   const set = (p: Partial<State>) => setS((x) => ({ ...x, ...p }));
   const [proposing, setProposing] = useState(false);
+  const [converting, setConverting] = useState<string | null>(null); // the currency being switched to, while asking whether to convert
   const [projectId, setProjectIdParam] = useState<string | null>(null);
   const [proposalId, setProposalId] = useState<string | null>(null);
   useEffect(() => { const q = new URLSearchParams(window.location.search); setProjectIdParam(q.get('projectId')); setProposalId(q.get('proposalId')); }, []);
@@ -153,7 +155,7 @@ export default function EstimatorPage() {
           <Card className="flex flex-col gap-4 p-5" aria-labelledby="rate-h">
             <h2 id="rate-h" className="text-[17px] font-semibold">Your rate</h2>
             <div className="flex gap-2">
-              <Select aria-label="Currency" value={s.currency} onChange={(e) => set({ currency: e.target.value })} className="w-24">{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</Select>
+              <Select aria-label="Currency" value={s.currency} onChange={(e) => (decimal(s.rate) ? setConverting(e.target.value) : set({ currency: e.target.value }))} className="w-24">{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</Select>
               <Input aria-label="Hourly rate" inputMode="decimal" value={s.rate} onChange={(e) => set({ rate: e.target.value.replace(/[^\d.]/g, '') })} className="text-right" />
               <span className="self-center whitespace-nowrap text-sm text-muted">/ h</span>
             </div>
@@ -228,6 +230,10 @@ export default function EstimatorPage() {
         <a href="#sum-h" className="sticky bottom-3 z-10 flex items-center justify-between gap-3 rounded-full bg-card/95 px-5 py-3 shadow-pop backdrop-blur lg:hidden">
           <span className="text-sm text-ink-2">{hrs(r.totalHours)} × {fm(r.billedRate)}</span><span className="text-[17px] font-semibold tabular-nums">{fm(r.total)}</span>
         </a>)}
+      {converting && <ConvertCurrencyDialog from={s.currency} to={converting} sample={s.rate}
+        onCancel={() => setConverting(null)}
+        onKeepNumbers={() => { set({ currency: converting }); setConverting(null); }}
+        onConvert={(conv) => { set({ currency: converting, rate: conv(s.rate), ...(s.discountKind === 'amount' || s.discountKind === 'rate' ? { discountValue: conv(s.discountValue) } : {}) }); setConverting(null); }} />}
       {proposing && input && r && payments && <ProposalDialog input={input} result={r} payments={payments} projectId={projectId} onClose={() => setProposing(false)} />}
     </>
   );

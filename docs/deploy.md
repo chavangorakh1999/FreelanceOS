@@ -66,6 +66,10 @@ Prices are rough monthly figures for a single freelancer or small studio. Check 
    COOKIE_PATH_PREFIX=/api     # only with the /api proxy
    ```
 
+   Changing a proposal's or estimate's currency offers to convert its prices at today's rate, which the API fetches
+   from `open.er-api.com` (no key; cached for six hours). Allow outbound HTTPS to it, or set `FX_API_URL` to another
+   provider with the same response shape. If no rate can be fetched, people type the rate themselves.
+
    Health check path: `/health/ready`. Run migrations once before the first start, with the **direct** URL:
    `DATABASE_URL=<direct url> pnpm --filter @freelanceos/api exec prisma migrate deploy`. Alternatively, start one instance with `RUN_MIGRATIONS=1`.
 4. **Web on Vercel.** Import the repository and set the Root Directory to `apps/web`; Vercel detects pnpm and Next.js. Set:

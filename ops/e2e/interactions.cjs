@@ -162,6 +162,24 @@ async function api(method, url, body, token) {
   await p.getByLabel('Project', { exact: true }).selectOption({ index: 1 }); await p.waitForLoadState('networkidle');
   ok('calendar moves by month, returns to today, switches view and filters by project');
 
+  // ── Currency: switching converts prices at an exchange rate, or keeps the numbers ──
+  await p.goto(WEB + '/estimator'); await p.getByLabel('Currency', { exact: true }).selectOption('USD').catch(() => {});
+  const rateBox = p.getByLabel('Hourly rate'); await rateBox.fill('45');
+  await p.getByLabel('Currency', { exact: true }).selectOption('INR');
+  let cd = p.locator('dialog[open]'); await cd.getByText('Change prices to INR?').waitFor();
+  const fx = cd.getByLabel(/Exchange rate: 1 USD in INR/);
+  await p.waitForFunction(() => !document.querySelector('dialog[open]')?.textContent?.includes('Fetching today'), null, { timeout: 15000 });
+  await fx.fill('83.25'); await cd.getByText(/becomes ₹3,746/).waitFor();
+  await cd.getByRole('button', { name: 'Convert prices' }).click(); await cd.waitFor({ state: 'detached' });
+  if (await rateBox.inputValue() !== '3746' || await p.getByLabel('Currency', { exact: true }).inputValue() !== 'INR') fail('45 USD at 83.25 should become 3746 INR, got ' + await rateBox.inputValue());
+  await p.getByLabel('Currency', { exact: true }).selectOption('USD'); cd = p.locator('dialog[open]');
+  await cd.getByRole('button', { name: 'Keep the numbers' }).click(); await cd.waitFor({ state: 'detached' });
+  if (await rateBox.inputValue() !== '3746' || await p.getByLabel('Currency', { exact: true }).inputValue() !== 'USD') fail('keeping the numbers changes only the currency');
+  await p.getByLabel('Currency', { exact: true }).selectOption('EUR'); await p.locator('dialog[open]').getByRole('button', { name: 'Cancel' }).click();
+  if (await p.getByLabel('Currency', { exact: true }).inputValue() !== 'USD') fail('cancel leaves the currency as it was');
+  await rateBox.fill('45');
+  ok('changing currency converts the rate at an editable exchange rate, keeps the numbers, or cancels');
+
   // ── Settings: section links jump to their card ──
   await p.goto(WEB + '/settings'); await p.getByRole('navigation', { name: 'Settings sections' }).getByRole('link', { name: 'Password' }).click();
   await p.waitForFunction(() => { const r = document.getElementById('pw-h')?.getBoundingClientRect(); return r && r.top >= 0 && r.top < window.innerHeight; });

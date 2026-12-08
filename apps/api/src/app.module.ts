@@ -32,6 +32,7 @@ import { DocumentsModule } from './documents/documents.module';
 import { ProposalsModule } from './proposals/proposals.module';
 import { SequencesModule } from './sequences/sequences.module';
 import { TemplatesModule } from './templates/templates.module';
+import { FxModule } from './fx/fx.module';
 
 @Module({
   imports: [
@@ -65,6 +66,7 @@ import { TemplatesModule } from './templates/templates.module';
     LibraryModule,
     CalendarModule,
     PrivacyModule,
+    FxModule,
   ],
   controllers: [HealthController, DashboardController, JobsController],
   providers: [
