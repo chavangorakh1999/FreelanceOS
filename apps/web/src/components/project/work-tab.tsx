@@ -5,7 +5,7 @@ import { ArrowUp, ChevronsUp, Eye, Lock, Plus, Search, X } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { MilestoneBadge } from '@/components/status';
-import { Badge, Button, Card, Dialog, Drawer, EmptyState, ErrorNote, Field, Input, ProgressBar, Select, Spinner, Textarea } from '@/components/ui';
+import { Badge, Button, Card, Dialog, Drawer, EmptyState, ErrorNote, Field, Input, ProgressBar, Select, Spinner, Textarea, Chip, PriorityTag } from '@/components/ui';
 import { parseAssignee, type Person } from '@/lib/tasks';
 import { api, Milestone, MilestoneStatus, ProjectPeople, Task, TaskStatus } from '@/lib/api';
 import { fmtDate } from '@/lib/format';
@@ -19,15 +19,34 @@ const PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'URGENT'] as const;
 type Who = '' | 'me' | 'client' | 'none';
 const initials = (n: string) => n.split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
 
-/** Someone's initials in a circle: team in ink, client in coral outline, so "waiting on the client" reads at a glance. */
+/** Someone's initials in a circle: team in the black pill, client in a lilac outline, so "waiting on the client" reads at a glance. */
 export function Avatar({ who, size = 24 }: { who: Task['assignee']; size?: number }) {
   if (!who) return <span aria-label="Unassigned" title="Unassigned" className="flex shrink-0 items-center justify-center rounded-full border border-dashed border-line-strong text-muted" style={{ width: size, height: size }} />;
   return (
     <span title={`${who.name}${who.kind === 'CLIENT' ? ' (client)' : ''}`} aria-label={`Assigned to ${who.name}${who.kind === 'CLIENT' ? ', at the client' : ''}`}
-      className={`flex shrink-0 items-center justify-center rounded-full text-[10px] font-semibold ${who.kind === 'CLIENT' ? 'border border-accent bg-accent-soft text-accent-ink' : 'bg-board text-board-type'}`} style={{ width: size, height: size }}>
+      className={`flex shrink-0 items-center justify-center rounded-full text-[10px] font-semibold ring-2 ring-card ${who.kind === 'CLIENT' ? 'border border-lilac-ink bg-lilac-50 text-lilac-ink' : 'btn-ink'}`} style={{ width: size, height: size }}>
       {initials(who.name)}
     </span>
   );
+}
+
+/** Priority as a tag on board cards: gradients only for Urgent and Low (design system: Tag). */
+function PriorityTagFor({ p }: { p: Task['priority'] }) {
+  if (p === 'URGENT') return <PriorityTag kind="urgent" icon={<ChevronsUp size={13} aria-hidden="true" />}>Urgent</PriorityTag>;
+  if (p === 'HIGH') return <Badge tone="warn" icon={<ArrowUp size={13} aria-hidden="true" />}>High</Badge>;
+  if (p === 'LOW') return <PriorityTag kind="calm">Low priority</PriorityTag>;
+  return null;
+}
+const today = () => new Date().toLocaleDateString('en-CA');
+/** A due date as a tag: the gradient Due pill when it is overdue or within a week, a quiet one otherwise. */
+function DueTag({ t }: { t: Task }) {
+  if (!t.dueDate || t.status === 'DONE' || t.status === 'CANCELLED') return null;
+  const d = t.dueDate.slice(0, 10);
+  const soon = new Date(Date.now() + 7 * 86_400_000).toLocaleDateString('en-CA');
+  const label = fmtDate(t.dueDate, { day: 'numeric', month: 'short' });
+  if (d < today()) return <PriorityTag kind="due">Overdue {label}</PriorityTag>;
+  if (d <= soon) return <PriorityTag kind="due">Due {label}</PriorityTag>;
+  return <Badge>Due {label}</Badge>;
 }
 
 const PriorityMark = ({ p }: { p: Task['priority'] }) =>
@@ -80,21 +99,21 @@ export function WorkTab({ projectId, closed, onChanged }: { projectId: string; c
 
       <section aria-labelledby="tk-h" className="flex min-w-0 flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="tk-h" className="text-lg font-semibold">Tasks <span className="text-sm font-normal text-muted">{all.filter((t) => t.status === 'DONE').length} of {all.filter((t) => t.status !== 'CANCELLED').length} done</span></h2>
-          <div className="groove flex gap-1 rounded-control p-1">{(['board', 'list'] as const).map((v) => <button key={v} type="button" aria-pressed={view === v} onClick={() => chooseView(v)} className={`h-8 rounded-lg px-3 text-sm font-medium ${view === v ? 'groove-on' : 'text-ink-2 hover:text-ink'}`}>{v === 'list' ? 'List' : 'Board'}</button>)}</div>
+          <h2 id="tk-h" className="text-[17px] font-semibold">Tasks <span className="text-sm font-normal text-muted">{all.filter((t) => t.status === 'DONE').length} of {all.filter((t) => t.status !== 'CANCELLED').length} done</span></h2>
+          <div className="groove flex gap-1 rounded-full p-1">{(['board', 'list'] as const).map((v) => <button key={v} type="button" aria-pressed={view === v} onClick={() => chooseView(v)} className={`h-8 rounded-full px-4 text-sm font-medium ${view === v ? 'groove-on' : 'text-ink-2 hover:text-ink'}`}>{v === 'list' ? 'List' : 'Board'}</button>)}</div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative w-56"><Search size={15} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" /><Input aria-label="Search tasks" placeholder="Search tasks" value={q} onChange={(e) => setQ(e.target.value)} className="h-9 w-56 pl-9" /></div>
-          <div role="group" aria-label="Show tasks for" className="flex flex-wrap gap-1">
+          <div className="relative w-56"><Search size={15} aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" /><Input aria-label="Search tasks" placeholder="Search tasks" value={q} onChange={(e) => setQ(e.target.value)} className="h-10 w-56 rounded-full pl-9" /></div>
+          <div role="group" aria-label="Show tasks for" className="groove flex flex-wrap gap-1 rounded-full p-1">
             {([['', 'All'], ['me', 'Mine'], ['client', 'Waiting on client'], ['none', 'Unassigned']] as const).map(([k, l]) => (
-              <button key={k} type="button" aria-pressed={who === k} onClick={() => setWho(k)} className={`h-9 rounded-control border px-3 text-sm ${who === k ? 'border-line-strong bg-card font-medium text-ink shadow-[var(--edge-stock)]' : 'border-transparent text-ink-2 hover:bg-paper-3'}`}>{l} <span className="text-muted">{counts[k]}</span></button>
+              <button key={k} type="button" aria-pressed={who === k} onClick={() => setWho(k)} className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium ${who === k ? 'groove-on' : 'text-ink-2 hover:text-ink'}`}>{l} <Chip n={counts[k]} /></button>
             ))}
           </div>
-          <Select aria-label="Milestone" value={milestone} onChange={(e) => setMilestone(e.target.value)} className="h-9 w-48"><option value="">All milestones</option><option value="none">No milestone</option>{ms.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</Select>
+          <Select aria-label="Milestone" value={milestone} onChange={(e) => setMilestone(e.target.value)} className="h-10 w-48 rounded-full"><option value="">All milestones</option><option value="none">No milestone</option>{ms.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</Select>
         </div>
 
         {view === 'board' ? (
-          <div className="-mx-2 overflow-x-auto px-2 pb-2"><div className="grid min-w-[760px] grid-cols-3 gap-4">
+          <div className="-mx-2 overflow-x-auto px-2 pb-2"><div className="grid min-w-[800px] grid-cols-3 gap-5">
             {COLUMNS.map((s) => <Column key={s} status={s} tasks={shown.filter((t) => t.status === s)} all={all} closed={closed} msName={msName} projectId={projectId} defaults={defaults}
               onOpen={open} onDrop={(id) => { const t = all.find((x) => x.id === id); if (t && t.status !== s) patchTask.mutate({ id, body: { status: s } }); }} onCreated={refresh} />)}
           </div></div>
@@ -103,7 +122,7 @@ export function WorkTab({ projectId, closed, onChanged }: { projectId: string; c
             {!closed && <QuickAdd projectId={projectId} defaults={defaults} onCreated={refresh} big />}
             {shown.length === 0 ? <EmptyState title={all.length ? 'No tasks match' : 'No tasks yet'} body={all.length ? 'Try another filter.' : 'Type a task above and press Enter. Add the next one straight away.'} /> : (
               <ul className="divide-y divide-line">{shown.map((t) => (
-                <li key={t.id}><button type="button" onClick={() => open(t.id)} className="flex w-full items-center gap-3 px-5 py-2.5 text-left hover:bg-paper-2">
+                <li key={t.id}><button type="button" onClick={() => open(t.id)} className="flex w-full items-center gap-3 px-5 py-3 text-left hover:bg-sunken/70">
                   <span className="fig w-12 shrink-0 text-[12px] text-muted">{t.key}</span>
                   <span className={`min-w-0 flex-1 truncate ${t.status === 'DONE' || t.status === 'CANCELLED' ? 'text-muted line-through' : ''}`}>{t.title}</span>
                   {t.blockedBy.length > 0 && t.status !== 'DONE' && <Lock size={14} aria-label="Blocked" className="shrink-0 text-warn-ink" />}
@@ -121,11 +140,11 @@ export function WorkTab({ projectId, closed, onChanged }: { projectId: string; c
       </section>
 
       <section aria-labelledby="ms-h" className="flex flex-col gap-4">
-        <div className="flex items-center justify-between"><h2 id="ms-h" className="text-lg font-semibold">Milestones</h2>{!closed && <Button onClick={() => setAddingMilestone(true)}><Plus size={16} aria-hidden="true" />Add milestone</Button>}</div>
+        <div className="flex items-center justify-between"><h2 id="ms-h" className="text-[17px] font-semibold">Milestones</h2>{!closed && <Button onClick={() => setAddingMilestone(true)}><Plus size={16} aria-hidden="true" />Add milestone</Button>}</div>
         {ms.length === 0 ? <Card><EmptyState title="No milestones yet" body="Milestones are delivery checkpoints. They have their own status and are not added into the progress percentage." /></Card> : ms.map((m) => (
           <Card key={m.id} className="p-6" aria-label={`Milestone ${m.name}`}>
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div><div className="flex flex-wrap items-center gap-2"><h3 className="text-base font-semibold">{m.name}</h3><MilestoneBadge status={m.status} />{m.status === 'ACCEPTED' && <Badge icon={<Lock size={14} aria-hidden="true" />}>Final</Badge>}</div>
+              <div><div className="flex flex-wrap items-center gap-2"><h3 className="text-[15px] font-semibold">{m.name}</h3><MilestoneBadge status={m.status} />{m.status === 'ACCEPTED' && <Badge icon={<Lock size={14} aria-hidden="true" />}>Final</Badge>}</div>
                 <div className="text-[13px] text-muted">{m.dueDate ? `Due ${fmtDate(m.dueDate)}` : 'No due date'}{m.description ? `, ${m.description}` : ''}</div></div>
               {!closed && MOVES[m.status].length > 0 && <Select aria-label={`Move ${m.name}`} value="" className="w-44" onChange={(e) => e.target.value && moveMs.mutate({ id: m.id, status: e.target.value as MilestoneStatus })}><option value="">Move to…</option>{MOVES[m.status].map((s) => <option key={s} value={s}>{label(s)}</option>)}</Select>}
             </div>
@@ -149,22 +168,21 @@ function Column({ status, tasks, all, closed, msName, projectId, defaults, onOpe
   return (
     <section aria-label={`${STATUS_LABEL[status]}, ${tasks.length}`} onDragOver={(e) => { if (!closed) { e.preventDefault(); setOver(true); } }} onDragLeave={() => setOver(false)}
       onDrop={(e) => { e.preventDefault(); setOver(false); const id = e.dataTransfer.getData('text/task'); if (id) onDrop(id); }}
-      className={`flex min-h-48 flex-col gap-2 rounded-stat p-2.5 transition-colors ${over ? 'bg-accent-soft' : 'bg-paper-2'}`}>
-      <h3 className="flex items-center justify-between px-1.5 pb-1 text-sm font-semibold">{STATUS_LABEL[status]}<span className="font-normal text-muted">{tasks.length}</span></h3>
+      className={`flex min-h-48 flex-col gap-3 rounded-[22px] p-2 transition-colors ${over ? 'bg-lilac-50 ring-2 ring-lilac-300' : ''}`}>
+      <h3 className="flex h-10 items-center gap-2 self-start rounded-full bg-card pl-4 pr-2 text-[13px] font-medium shadow-[inset_0_0_0_1px_var(--line)]">{STATUS_LABEL[status]}<Chip n={tasks.length} /></h3>
       {tasks.map((t) => {
         const blocked = t.blockedBy.length > 0 && t.status !== 'DONE';
         return (
           <article key={t.id} draggable={!closed} onDragStart={(e) => { e.dataTransfer.setData('text/task', t.id); e.dataTransfer.effectAllowed = 'move'; }}
-            className="group relative flex cursor-grab flex-col gap-2 rounded-control border border-line bg-card p-3 shadow-card hover:border-line-strong active:cursor-grabbing">
-            <button type="button" onClick={() => onOpen(t.id)} className={`text-left text-sm font-medium leading-snug after:absolute after:inset-0 after:rounded-control ${t.status === 'DONE' ? 'text-muted line-through' : ''}`}>{t.title}</button>
-            {msName(t.milestoneId) && <span className="truncate text-[12px] text-muted">{msName(t.milestoneId)}</span>}
-            <div className="flex items-center gap-2 text-[12px] text-muted">
-              <span className="fig">{t.key}</span>
-              <PriorityMark p={t.priority} />
-              {blocked && <span className="inline-flex items-center gap-1 text-warn-ink"><Lock size={12} aria-hidden="true" />Blocked by {t.blockedBy.map((b) => all.find((x) => x.id === b)?.key).join(', ')}</span>}
-              {t.visibility === 'CLIENT_VISIBLE' && <Eye size={13} aria-label="Visible to client" />}
-              <span className={`ml-auto ${t.dueDate && t.status !== 'DONE' && t.dueDate.slice(0, 10) < new Date().toISOString().slice(0, 10) ? 'font-medium text-danger' : ''}`}>{t.dueDate ? fmtDate(t.dueDate, { day: 'numeric', month: 'short' }) : ''}</span>
-              <Avatar who={t.assignee} size={22} />
+            className="group relative flex cursor-grab flex-col gap-2.5 rounded-[18px] bg-card p-4 shadow-card transition-transform hover:-translate-y-px active:cursor-grabbing">
+            {(t.priority === 'URGENT' || t.priority === 'HIGH' || t.priority === 'LOW' || (t.dueDate && t.status !== 'DONE')) && <div className="flex flex-wrap gap-1.5"><PriorityTagFor p={t.priority} /><DueTag t={t} /></div>}
+            <button type="button" onClick={() => onOpen(t.id)} className={`text-left text-[15px] font-semibold leading-snug tracking-[-0.01em] after:absolute after:inset-0 after:rounded-[18px] ${t.status === 'DONE' ? 'text-muted line-through' : ''}`}>{t.title}</button>
+            {msName(t.milestoneId) && <span className="truncate text-[13px] text-muted">{msName(t.milestoneId)}</span>}
+            {blocked && <span className="inline-flex items-center gap-1 text-[12px] font-medium text-amber-ink"><Lock size={12} aria-hidden="true" />Blocked by {t.blockedBy.map((b) => all.find((x) => x.id === b)?.key).join(', ')}</span>}
+            <div className="flex items-center gap-2.5 border-t border-line pt-2.5 text-[12px] text-muted">
+              <span className="fig font-medium">{t.key}</span>
+              {t.visibility === 'CLIENT_VISIBLE' && <span className="inline-flex items-center gap-1"><Eye size={13} aria-hidden="true" />Client</span>}
+              <span className="ml-auto"><Avatar who={t.assignee} size={26} /></span>
             </div>
           </article>
         );
@@ -186,7 +204,7 @@ function QuickAdd({ projectId, defaults, onCreated, big }: { projectId: string; 
     mutationFn: ({ t, who }: { t: string; who: Person | null }) => api<Task>(`/projects/${projectId}/tasks`, { body: { title: t, ...defaults, ...(who ? (who.kind === 'TEAM' ? { assigneeUserId: who.id } : { assigneeContactId: who.id }) : {}) } }),
     onSuccess: () => { setTitle(''); onCreated(); setTimeout(() => ref.current?.focus(), 0); },
   });
-  if (!active) return <button type="button" onClick={() => { setActive(true); setTimeout(() => ref.current?.focus(), 0); }} className="flex h-9 items-center gap-1.5 rounded-control px-2 text-left text-sm text-muted hover:bg-paper-3 hover:text-ink"><Plus size={15} aria-hidden="true" />Add task</button>;
+  if (!active) return <button type="button" onClick={() => { setActive(true); setTimeout(() => ref.current?.focus(), 0); }} className="flex h-9 items-center gap-1.5 rounded-control px-2 text-left text-sm text-muted hover:bg-sunken hover:text-ink"><Plus size={15} aria-hidden="true" />Add task</button>;
   return (
     <form className={big ? 'flex flex-wrap items-center gap-2 border-b border-line px-4 py-2.5' : 'flex flex-col gap-1'} onSubmit={(e) => { e.preventDefault(); if (parsed.title && !add.isPending) add.mutate({ t: parsed.title, who: parsed.who }); }}>
       {big && <Plus size={16} aria-hidden="true" className="text-muted" />}
@@ -217,7 +235,7 @@ function TaskDrawer({ task: t, all, people, milestones, closed, onClose, onChang
       {t && (
         <div className="flex flex-col gap-5">
           <Input aria-label="Title" value={title} disabled={ro} maxLength={300} onChange={(e) => setTitle(e.target.value)} onBlur={() => title.trim() && title !== t.title && save.mutate({ title: title.trim() })}
-            onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} className="-mx-2 h-auto w-[calc(100%+1rem)] border-transparent bg-transparent px-2 text-lg font-semibold shadow-none hover:border-line focus:border-line-strong" />
+            onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} className="-mx-2 h-auto w-[calc(100%+1rem)] border-transparent bg-transparent px-2 text-[17px] font-semibold shadow-none hover:border-line focus:border-line-strong" />
           <ErrorNote error={error} />
           <div className="grid grid-cols-[110px_minmax(0,1fr)] items-center gap-x-3 gap-y-3 text-sm">
             <label htmlFor="td-status" className="text-muted">Status</label>
@@ -241,14 +259,14 @@ function TaskDrawer({ task: t, all, people, milestones, closed, onClose, onChang
             <label className="flex items-center gap-2"><input type="checkbox" className="size-4 accent-accent" disabled={ro || t.assignee?.kind === 'CLIENT'} checked={t.visibility === 'CLIENT_VISIBLE'} onChange={(e) => save.mutate({ visibility: e.target.checked ? 'CLIENT_VISIBLE' : 'INTERNAL' })} />
               <span>{t.assignee?.kind === 'CLIENT' ? 'Visible (assigned to the client)' : 'Visible to the client'}</span></label>
           </div>
-          {t.assignee?.kind === 'CLIENT' && !people?.client.find((p) => p.id === t.assignee!.id)?.canSeeProject && <p className="rounded-control bg-warn-soft px-3 py-2 text-[13px] text-warn-ink">{t.assignee.name} can’t see this project yet. Give them access from the Overview tab under “Client access”.</p>}
+          {t.assignee?.kind === 'CLIENT' && !people?.client.find((p) => p.id === t.assignee!.id)?.canSeeProject && <p className="rounded-[18px] px-4 py-3 text-[13px] bg-amber-50 text-amber-ink">{t.assignee.name} can’t see this project yet. Give them access from the Overview tab under “Client access”.</p>}
           <Field label="Description">{(id) => <Textarea id={id} rows={4} disabled={ro} value={desc} maxLength={5000} onChange={(e) => setDesc(e.target.value)} onBlur={() => desc !== (t.description ?? '') && save.mutate({ description: desc })} placeholder="What needs doing, and what done looks like" />}</Field>
           <section aria-label="Blocked by">
             <h3 className="mb-1 text-sm font-medium text-ink-2">Blocked by</h3>
             {t.dependsOn.length === 0 && <p className="text-[13px] text-muted">Nothing. This can start any time.</p>}
             <ul>{t.dependsOn.map((id) => { const o = all.find((x) => x.id === id); return o ? (
               <li key={id} className="flex items-center gap-2 border-b border-line py-1.5 text-sm last:border-b-0"><span className="fig w-10 text-[12px] text-muted">{o.key}</span><span className={`flex-1 truncate ${o.status === 'DONE' ? 'text-muted line-through' : ''}`}>{o.title}</span>
-                {!ro && <button type="button" aria-label={`Remove ${o.key}`} onClick={() => rmDep.mutate(id)} className="flex size-7 items-center justify-center rounded-control text-muted hover:bg-paper-3 hover:text-ink"><X size={14} aria-hidden="true" /></button>}</li>) : null; })}</ul>
+                {!ro && <button type="button" aria-label={`Remove ${o.key}`} onClick={() => rmDep.mutate(id)} className="flex size-7 items-center justify-center rounded-control text-muted hover:bg-sunken hover:text-ink"><X size={14} aria-hidden="true" /></button>}</li>) : null; })}</ul>
             {!ro && <div className="mt-2"><Select aria-label="Add a task this waits for" value={dep} disabled={addDep.isPending} onChange={(e) => { setDep(e.target.value); if (e.target.value) addDep.mutate(e.target.value); }} className="h-9"><option value="">Add a task this waits for…</option>{all.filter((o) => o.id !== t.id && !t.dependsOn.includes(o.id) && o.status !== 'CANCELLED').map((o) => <option key={o.id} value={o.id}>{o.key} {o.title}</option>)}</Select></div>}
           </section>
           <Field label="Internal notes" hint="Never shown to the client.">{(id, d) => <Textarea id={id} aria-describedby={d} rows={3} disabled={ro} value={notes} maxLength={5000} onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== (t.internalNotes ?? '') && save.mutate({ internalNotes: notes })} />}</Field>

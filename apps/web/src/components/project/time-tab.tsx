@@ -5,7 +5,7 @@ import { Play, Plus, Receipt, Square, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
-import { Badge, Button, Card, Dialog, EmptyState, ErrorNote, Field, Input, Select, Spinner } from '@/components/ui';
+import { Badge, Button, Card, Dialog, EmptyState, ErrorNote, Field, Input, Select, Spinner, Stat } from '@/components/ui';
 import { api, Task } from '@/lib/api';
 import { useMe } from '@/lib/auth';
 import { CURRENCIES } from '@/lib/currency';
@@ -69,18 +69,19 @@ export function TimeTab({ projectId, projectName, closed }: { projectId: string;
   return (
     <div className="flex flex-col gap-6">
       <ErrorNote error={list.error ?? start.error ?? stop.error ?? add.error ?? patch.error ?? del.error} />
-      <section aria-label="Totals" className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-4">
-        {[['Logged', t.minutes], ['Billable', t.billableMinutes], ['Not yet billed', t.unbilledMinutes]].map(([label, m]) => (
-          <div key={label as string} className="rounded-stat bg-stat px-5 py-4"><p className="text-[13px] text-muted">{label}</p><p className="fig text-2xl">{hm(m as number)}</p></div>))}
+      <section aria-label="Totals" className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-5">
+        <Stat label="Logged" value={hm(t.minutes)} />
+        <Stat label="Billable" value={hm(t.billableMinutes)} />
+        <Stat label="Not yet billed" value={hm(t.unbilledMinutes)} note={t.unbilledEntries ? `${t.unbilledEntries} entr${t.unbilledEntries === 1 ? 'y' : 'ies'}` : undefined} tone={t.unbilledMinutes ? 'warn' : undefined} />
       </section>
 
       {!closed && (
         <Card className="flex flex-col gap-3 p-5" aria-labelledby="log-h">
-          <h2 id="log-h" className="text-lg font-semibold">Log time</h2>
+          <h2 id="log-h" className="text-[17px] font-semibold">Log time</h2>
           {here ? (
-            <div className="flex flex-wrap items-center gap-3 rounded-control bg-accent-soft/50 px-4 py-3">
-              <span aria-hidden="true" className="size-2.5 animate-pulse rounded-full bg-accent" />
-              <span className="fig text-xl" aria-live="off">{elapsed}</span>
+            <div className="glow-lilac flex flex-wrap items-center gap-3 rounded-[18px] px-4 py-3">
+              <span aria-hidden="true" className="size-2.5 animate-pulse rounded-full bg-lilac-ink" />
+              <span className="fig text-[28px] font-semibold tracking-[-0.03em]" aria-live="off">{elapsed}</span>
               <span className="min-w-0 flex-1 truncate text-ink-2">{here.description || here.task?.title || 'Timer running'}{here.task ? <span className="text-muted">, {here.task.key}</span> : null}</span>
               <Button variant="primary" disabled={stop.isPending} onClick={() => stop.mutate(here.id)}><Square size={14} aria-hidden="true" />Stop</Button>
             </div>
@@ -93,7 +94,7 @@ export function TimeTab({ projectId, projectName, closed }: { projectId: string;
               <span className="px-1 text-[13px] text-muted">or add</span>
               <Input aria-label="Duration" placeholder="1:30 or 1.5h" value={dur} onChange={(e) => setDur(e.target.value)} className="w-32" />
               <Input aria-label="Date" type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} className="w-40" />
-              <label className="flex items-center gap-2 px-1 text-sm"><input type="checkbox" className="size-4 accent-accent" checked={billable} onChange={(e) => setBillable(e.target.checked)} />Billable</label>
+              <label className="flex h-10 items-center gap-2 rounded-full bg-sunken px-3.5 text-sm"><input type="checkbox" className="size-4 accent-[var(--lilac-ink)]" checked={billable} onChange={(e) => setBillable(e.target.checked)} />Billable</label>
               <Button type="submit" variant="primary" disabled={!minutes || add.isPending}><Plus size={14} aria-hidden="true" />Add {minutes ? hm(minutes) : ''}</Button>
               {dur && !minutes && <span role="alert" className="text-[13px] text-danger">Try 1:30, 1.5h or 90m</span>}
             </div>
@@ -103,7 +104,7 @@ export function TimeTab({ projectId, projectName, closed }: { projectId: string;
 
       <Card className="py-2" aria-labelledby="tl-h">
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-2 pt-4">
-          <h2 id="tl-h" className="text-lg font-semibold">Time log</h2>
+          <h2 id="tl-h" className="text-[17px] font-semibold">Time log</h2>
           {t.unbilledMinutes > 0 ? <Button variant="primary" onClick={() => setBilling(true)}><Receipt size={16} aria-hidden="true" />Bill {hoursText(t.unbilledMinutes)}</Button>
             : list.data!.unbilledExpenses.length > 0 && <Button variant="primary" onClick={() => setBilling(true)}><Receipt size={16} aria-hidden="true" />Bill expenses</Button>}
         </div>
@@ -118,7 +119,7 @@ export function TimeTab({ projectId, projectName, closed }: { projectId: string;
                     {e.invoice ? <Link href={`/invoices/${e.invoice.id}`} className="text-[13px] text-ok-ink hover:underline">Billed{e.invoice.number ? `, ${e.invoice.number}` : ' (draft)'}</Link>
                       : <button type="button" disabled={closed} onClick={() => patch.mutate({ id: e.id, body: { billable: !e.billable } })} className="text-[13px] text-muted hover:text-ink" title="Switch billable">{e.billable ? 'Billable' : <Badge>Not billable</Badge>}</button>}
                     <span className="fig w-14 text-right font-medium">{hm(e.minutes)}</span>
-                    {!e.invoice && !closed && <button type="button" aria-label={`Delete ${hm(e.minutes)} on ${fmtDate(e.date)}`} onClick={() => del.mutate(e.id)} className="flex size-7 items-center justify-center rounded-control text-muted hover:bg-paper-3 hover:text-danger"><Trash2 size={14} aria-hidden="true" /></button>}
+                    {!e.invoice && !closed && <button type="button" aria-label={`Delete ${hm(e.minutes)} on ${fmtDate(e.date)}`} onClick={() => del.mutate(e.id)} className="flex size-7 items-center justify-center rounded-control text-muted hover:bg-sunken hover:text-danger"><Trash2 size={14} aria-hidden="true" /></button>}
                   </li>))}
                 </ul>
               </section>))}

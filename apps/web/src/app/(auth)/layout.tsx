@@ -1,13 +1,5 @@
+import { AuthShell } from '@/components/auth-shell';
+
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-shell px-4 py-10">
-      <main className="w-full max-w-md rounded-card border border-line bg-card px-8 py-10 shadow-card">
-        <div className="mb-8 flex items-center gap-2.5">
-          <span aria-hidden="true" className="flex size-7 items-center justify-center rounded-lg bg-ink text-[13px] font-semibold text-white">F</span>
-          <span className="text-[17px] font-semibold tracking-tight">FreelanceOS</span>
-        </div>
-        {children}
-      </main>
-    </div>
-  );
+  return <AuthShell wide title="From first conversation to final payment." line="Leads, proposals, projects, time and invoices in one calm place.">{children}</AuthShell>;
 }

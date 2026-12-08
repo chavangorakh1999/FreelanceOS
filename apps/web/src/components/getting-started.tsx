@@ -32,7 +32,7 @@ export function GettingStarted() {
   return (
     <Card className="p-6" aria-labelledby="gs-h">
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="gs-h" className="text-lg font-semibold">Get started</h2>
+        <h2 id="gs-h" className="text-[17px] font-semibold">Get started</h2>
         <span className="text-[13px] text-muted">{steps.length - left} of {steps.length} done</span>
       </div>
       <ol className="flex flex-col gap-1">

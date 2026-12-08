@@ -48,20 +48,20 @@ export default function ChangeRequestPage() {
       <div className="flex flex-wrap items-start gap-6">
         <div className="flex min-w-0 flex-[999_1_540px] flex-col gap-6">
           <Card className="p-6" aria-labelledby="req-h">
-            <h2 id="req-h" className="mb-3 text-lg font-semibold">The request</h2>
+            <h2 id="req-h" className="mb-3 text-[17px] font-semibold">The request</h2>
             <p className="whitespace-pre-wrap">{c.description}</p>
             <h3 className="mb-1 mt-4 text-sm font-medium text-muted">Reason</h3><p className="whitespace-pre-wrap text-ink-2">{c.reason}</p>
             {c.withdrawnReason && <p className="mt-4 rounded-control bg-stat px-3 py-2 text-ink-2">Withdrawn: {c.withdrawnReason}</p>}
           </Card>
 
           <Card className="p-6" aria-labelledby="imp-h">
-            <div className="mb-3 flex items-center justify-between gap-3"><h2 id="imp-h" className="text-lg font-semibold">Impact assessment</h2>
+            <div className="mb-3 flex items-center justify-between gap-3"><h2 id="imp-h" className="text-[17px] font-semibold">Impact assessment</h2>
               {open && <Button onClick={() => setDialog('assess')}>{a ? 'Re-assess' : 'Assess impact'}</Button>}</div>
             {!a ? <p className="text-muted">Not assessed yet. Record the cost, timeline, deliverables and risk before anyone decides.</p> : (
               <>
                 <dl className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-4">
-                  <div><dt className="text-[13px] text-muted">Cost</dt><dd className="text-xl font-semibold">{signed(a)}</dd></div>
-                  <div><dt className="text-[13px] text-muted">Timeline</dt><dd className="text-xl font-semibold">{days(a.timelineDeltaDays)}</dd></div>
+                  <div><dt className="text-[13px] text-muted">Cost</dt><dd className="text-[20px] font-semibold tracking-[-0.02em]">{signed(a)}</dd></div>
+                  <div><dt className="text-[13px] text-muted">Timeline</dt><dd className="text-[20px] font-semibold tracking-[-0.02em]">{days(a.timelineDeltaDays)}</dd></div>
                   <div><dt className="text-[13px] text-muted">Risk</dt><dd><Badge tone={RISK[a.risk]}>{label(a.risk)}</Badge></dd></div>
                   <div><dt className="text-[13px] text-muted">Agreement addendum</dt><dd>{a.requiresAddendum ? <Badge tone="warn">Required</Badge> : <Badge>Not needed</Badge>}</dd></div>
                 </dl>
@@ -74,7 +74,7 @@ export default function ChangeRequestPage() {
 
           {c.resultingVersion && (
             <Card className="p-6" aria-labelledby="sc-h">
-              <h2 id="sc-h" className="mb-2 text-lg font-semibold">Scope change</h2>
+              <h2 id="sc-h" className="mb-2 text-[17px] font-semibold">Scope change</h2>
               <p className="mb-3 flex flex-wrap items-center gap-2 text-ink-2">Scope v{c.baseScopeVersion.versionNumber} stays on record. The change is applied in <Link href={`/projects/${c.project.id}?tab=scope`} className="text-accent hover:underline">version {c.resultingVersion.versionNumber}</Link> <ScopeBadge status={c.resultingVersion.status} /></p>
               {c.delta && <DiffCard diff={c.delta} emptyMessage={c.resultingVersion.status === 'DRAFT' ? `Nothing has been changed yet. Version ${c.resultingVersion.versionNumber} is an unedited copy of version ${c.baseScopeVersion.versionNumber}.` : undefined} />}
               {c.resultingVersion.status === 'DRAFT' && <p className="mt-3 text-[13px] text-muted">Edit the draft to apply the change, then submit it for the client’s approval.</p>}
@@ -83,7 +83,7 @@ export default function ChangeRequestPage() {
 
         <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-6">
           <Card className="p-6" aria-labelledby="ready-h">
-            <h2 id="ready-h" className="mb-3 flex items-center gap-2 text-lg font-semibold">{c.readiness.readyToStart ? <CheckCircle2 size={18} className="text-accent" aria-hidden="true" /> : <ShieldAlert size={18} className="text-warn-ink" aria-hidden="true" />}Can the changed work begin?</h2>
+            <h2 id="ready-h" className="mb-3 flex items-center gap-2 text-[17px] font-semibold">{c.readiness.readyToStart ? <CheckCircle2 size={18} className="text-accent" aria-hidden="true" /> : <ShieldAlert size={18} className="text-warn-ink" aria-hidden="true" />}Can the changed work begin?</h2>
             {c.readiness.readyToStart ? <p className="text-ok-ink">Yes. Everything required is complete.</p> : (
               <><p className="mb-2 text-ink-2">Not yet:</p><ul className="list-disc pl-5 text-ink-2">{c.readiness.blockers.map((b) => <li key={b}>{b}</li>)}</ul></>)}
             {c.status === 'APPROVED' && c.addendumStatus === 'REQUIRED' && <div className="mt-3"><Button onClick={() => setDialog('addendum')}>Record addendum completed</Button></div>}
@@ -93,7 +93,7 @@ export default function ChangeRequestPage() {
 
           {open && (
             <Card className="p-6" aria-labelledby="next-h">
-              <h2 id="next-h" className="mb-3 text-lg font-semibold">Next steps</h2>
+              <h2 id="next-h" className="mb-3 text-[17px] font-semibold">Next steps</h2>
               <div className="flex flex-col gap-2">
                 <Button variant="primary" onClick={() => setDialog('decide')}>Record a decision</Button>
                 <Button variant="ghost" onClick={() => setDialog('withdraw')}>Withdraw request</Button>
@@ -102,7 +102,7 @@ export default function ChangeRequestPage() {
             </Card>)}
 
           <Card className="p-6" aria-labelledby="dec-h">
-            <h2 id="dec-h" className="mb-3 text-lg font-semibold">Decisions</h2>
+            <h2 id="dec-h" className="mb-3 text-[17px] font-semibold">Decisions</h2>
             {c.decisions.length === 0 ? <p className="text-muted">None yet.</p> : (
               <ol className="flex flex-col gap-4">{c.decisions.map((d) => (
                 <li key={d.id}><div className="font-medium">{d.party === 'CLIENT' ? 'Client' : 'You'}: {label(d.decision)}</div>

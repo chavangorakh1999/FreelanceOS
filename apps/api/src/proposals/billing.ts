@@ -3,12 +3,21 @@ import { PricingModel } from '@prisma/client';
 export type TermBody = { label: string; kind: 'UPFRONT' | 'MILESTONE' | 'ON_COMPLETION' | 'NET_DAYS'; percentageBps?: number; dueInDays?: number };
 
 /** Payment terms that fit each way of billing a project; a new proposal in that project starts with them. */
-export function termsFor(model: PricingModel | null | undefined): TermBody[] {
+export function termsFor(model: PricingModel | null | undefined, milestones: string[] = []): TermBody[] {
   switch (model) {
     case 'MILESTONE':
+      // One payment per project milestone (each becomes its own invoice), after a 20% kickoff; shares total exactly 100%.
+      if (milestones.length > 0) {
+        const n = milestones.length; const each = Math.floor(8000 / n);
+        return [
+          { label: 'Kickoff', kind: 'UPFRONT', percentageBps: 2000 },
+          ...milestones.map((m, i): TermBody => ({ label: `${m} delivered`.slice(0, 200), kind: i === n - 1 ? 'ON_COMPLETION' : 'MILESTONE', percentageBps: i === n - 1 ? 8000 - each * (n - 1) : each })),
+        ];
+      }
       return [
         { label: 'Kickoff', kind: 'UPFRONT', percentageBps: 2000 },
-        { label: 'Milestone payments', kind: 'MILESTONE', percentageBps: 6000 },
+        { label: 'Milestone 1 delivered', kind: 'MILESTONE', percentageBps: 3000 },
+        { label: 'Milestone 2 delivered', kind: 'MILESTONE', percentageBps: 3000 },
         { label: 'Final delivery', kind: 'ON_COMPLETION', percentageBps: 2000 },
       ];
     case 'HOURLY': case 'DAILY': case 'TIME_AND_MATERIALS':

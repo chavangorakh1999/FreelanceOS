@@ -39,20 +39,20 @@ export default function PortalChangePage() {
 
       {c.canDecide && (
         <Card className="flex flex-wrap items-center justify-between gap-4 border-accent/30 bg-accent-soft/40 p-5">
-          <div><h2 className="text-lg font-semibold">Ready for your decision</h2><p className="text-ink-2">Review the impact below. Approving prepares an updated scope for your sign-off.</p></div>
+          <div><h2 className="text-[17px] font-semibold">Ready for your decision</h2><p className="text-ink-2">Review the impact below. Approving prepares an updated scope for your sign-off.</p></div>
           <div className="flex flex-wrap gap-2"><Button onClick={() => setAction('REJECTED')}>Decline</Button><Button onClick={() => setAction('CLARIFICATION_REQUESTED')}>Ask a question</Button><Button variant="primary" onClick={() => setAction('APPROVED')}>Approve</Button></div>
         </Card>
       )}
 
-      <Card className="p-5 sm:p-6"><h2 className="mb-2 text-lg font-semibold">The request</h2><p className="whitespace-pre-wrap">{c.description}</p><h3 className="mb-1 mt-4 text-sm font-medium text-muted">Reason</h3><p className="whitespace-pre-wrap text-ink-2">{c.reason}</p></Card>
+      <Card className="p-5 sm:p-6"><h2 className="mb-2 text-[17px] font-semibold">The request</h2><p className="whitespace-pre-wrap">{c.description}</p><h3 className="mb-1 mt-4 text-sm font-medium text-muted">Reason</h3><p className="whitespace-pre-wrap text-ink-2">{c.reason}</p></Card>
 
       <Card className="p-5 sm:p-6" aria-labelledby="imp-h">
-        <h2 id="imp-h" className="mb-3 text-lg font-semibold">Impact</h2>
+        <h2 id="imp-h" className="mb-3 text-[17px] font-semibold">Impact</h2>
         {!a ? <p className="text-muted">The team is still assessing the cost and timeline. You’ll be notified when it’s ready.</p> : (
           <>
             <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-              <div><dt className="text-[13px] text-muted">Cost</dt><dd className="text-xl font-semibold">{BigInt(a.costDelta.amountMinor) > 0n ? '+' : ''}{fmtMoney(a.costDelta)}</dd></div>
-              <div><dt className="text-[13px] text-muted">Timeline</dt><dd className="text-xl font-semibold">{days(a.timelineDeltaDays)}</dd></div>
+              <div><dt className="text-[13px] text-muted">Cost</dt><dd className="text-[20px] font-semibold tracking-[-0.02em]">{BigInt(a.costDelta.amountMinor) > 0n ? '+' : ''}{fmtMoney(a.costDelta)}</dd></div>
+              <div><dt className="text-[13px] text-muted">Timeline</dt><dd className="text-[20px] font-semibold tracking-[-0.02em]">{days(a.timelineDeltaDays)}</dd></div>
               <div><dt className="text-[13px] text-muted">Risk</dt><dd><Badge tone={RISK[a.risk as keyof typeof RISK]}>{a.risk.charAt(0) + a.risk.slice(1).toLowerCase()}</Badge></dd></div>
               <div><dt className="text-[13px] text-muted">Agreement addendum</dt><dd>{a.requiresAddendum ? <Badge tone="warn">Required</Badge> : <Badge>Not needed</Badge>}</dd></div>
             </dl>
@@ -63,7 +63,7 @@ export default function PortalChangePage() {
       </Card>
 
       {c.decisions.length > 0 && (
-        <Card className="p-5 sm:p-6"><h2 className="mb-3 text-lg font-semibold">History</h2>
+        <Card className="p-5 sm:p-6"><h2 className="mb-3 text-[17px] font-semibold">History</h2>
           <ul className="flex flex-col gap-2">{c.decisions.map((d, i) => <li key={i} className="text-ink-2"><span className="font-medium text-ink">{d.party === 'CLIENT' ? (d.byYou ? 'You' : 'Your organisation') : 'The team'}</span> {d.decision.toLowerCase().replace(/_/g, ' ')}, {fmtDate(d.decidedAt)}{d.note ? `, “${d.note}”` : ''}</li>)}</ul></Card>
       )}
 

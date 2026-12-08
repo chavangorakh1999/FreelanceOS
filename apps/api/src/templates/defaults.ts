@@ -40,13 +40,15 @@ export const DEFAULT_TEMPLATES: DefaultTemplate[] = [
   {
     kind: 'PROPOSAL',
     name: 'Milestone-based project',
-    description: 'Fees released as each milestone is delivered.',
+    description: 'One payment per milestone, invoiced as each is delivered.',
     body: {
       pricingModel: 'MILESTONE',
       sections: proposalSections([{ kind: 'CUSTOM', title: 'Milestones and payments', body: '[List each milestone, what is delivered, and the amount payable on delivery.]' }]),
       paymentTerms: [
+        // One payment per milestone: each becomes its own draft invoice when the client accepts.
         { label: 'Kickoff', kind: 'UPFRONT', percentageBps: 2000 },
-        { label: 'Milestone payments', kind: 'MILESTONE', percentageBps: 6000 },
+        { label: 'Milestone 1 delivered', kind: 'MILESTONE', percentageBps: 3000 },
+        { label: 'Milestone 2 delivered', kind: 'MILESTONE', percentageBps: 3000 },
         { label: 'Final delivery', kind: 'ON_COMPLETION', percentageBps: 2000 },
       ],
     },

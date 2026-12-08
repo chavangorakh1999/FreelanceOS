@@ -9,7 +9,7 @@ import { Suspense, useState } from 'react';
 import { NewInvoiceDialog } from '@/components/finance/new-invoice';
 import { RecordPaymentDialog } from '@/components/finance/record-payment';
 import { InvoiceBadge } from '@/components/status';
-import { Badge, Button, Card, EmptyState, ErrorNote, Field, PageHeader, Select, Spinner, Stat, Table, Td, Th, RowLink, QuickLookButton } from '@/components/ui';
+import { Badge, Button, Card, EmptyState, ErrorNote, Field, PageHeader, Select, Spinner, Stat, Table, Td, Th, RowLink, QuickLookButton, tabList, tabPill, Toolbar, FilterSelect, onRovingKeys } from '@/components/ui';
 import { api, FinanceOverview, InvoiceSummary, Paged, PaymentSummary } from '@/lib/api';
 import { fmtDate, fmtMoney } from '@/lib/format';
 
@@ -35,10 +35,10 @@ function FinanceView() {
       <title>Finance, FreelanceOS</title>
       <PageHeader title="Finance" subtitle="Invoices, payments and what you are owed. Every figure is derived from the records behind it."
         actions={<><Button onClick={() => setRecording(true)}>Record payment</Button><Button variant="primary" onClick={() => router.replace(`/finance?tab=invoices&new=1`)}>New invoice</Button></>} />
-      <div role="tablist" aria-label="Finance sections" className="-mt-2 flex gap-1 overflow-x-auto border-b border-line no-scrollbar">
+      <div role="tablist" aria-label="Finance sections" onKeyDown={onRovingKeys} className={tabList}>
         {TABS.map(([k, name]) => (
-          <button key={k} role="tab" type="button" aria-selected={tab === k} onClick={() => go(k)}
-            className={`-mb-px h-11 border-b-2 px-4 text-sm font-medium ${tab === k ? 'border-accent text-ink' : 'border-transparent text-muted hover:text-ink'}`}>{name}</button>))}
+          <button key={k} role="tab" type="button" aria-selected={tab === k} tabIndex={tab === k ? 0 : -1} onClick={() => go(k)}
+            className={tabPill(tab === k)}>{name}</button>))}
       </div>
       {tab === 'overview' && <Overview />}
       {tab === 'invoices' && <Invoices />}
@@ -59,7 +59,7 @@ function Overview() {
     <div className="flex flex-col gap-8">
       {currencies.map((c) => (
         <section key={c.currency} aria-label={`${c.currency} figures`} className="flex flex-col gap-4">
-          {currencies.length > 1 && <h2 className="text-lg font-semibold">{c.currency}</h2>}
+          {currencies.length > 1 && <h2 className="text-[17px] font-semibold">{c.currency}</h2>}
           <div className="grid grid-cols-[repeat(auto-fit,minmax(210px,1fr))] gap-4">
             <Stat label="Cash received" value={fmtMoney(c.cashReceived)} note={c.withheld.amountMinor !== '0' ? `+ ${fmtMoney(c.withheld)} TDS withheld` : undefined} tone="good" />
             <Stat label="Invoiced" value={fmtMoney(c.invoiced)} note={c.credited.amountMinor !== '0' ? `${fmtMoney(c.credited)} credited` : undefined} />
@@ -68,9 +68,9 @@ function Overview() {
             <Stat label="Expenses" value={fmtMoney(c.expenses)} note="Spent in this period" />
           </div>
           {c.unallocatedCash.amountMinor !== '0' && (
-            <p className="rounded-control bg-info-soft px-4 py-3 text-info-ink">{fmtMoney(c.unallocatedCash)} has been received but not applied to any invoice. <Link href="/finance?tab=payments" className="font-medium underline">Review payments</Link></p>)}
+            <p className="rounded-[18px] px-4 py-3 text-sm bg-lilac-50 text-lilac-ink">{fmtMoney(c.unallocatedCash)} has been received but not applied to any invoice. <Link href="/finance?tab=payments" className="font-medium underline">Review payments</Link></p>)}
           <Card className="py-6" aria-label={`Receivables ageing in ${c.currency}`}>
-            <h3 className="px-6 pb-4 text-base font-semibold">Receivables ageing</h3>
+            <h3 className="px-6 pb-4 text-[15px] font-semibold">Receivables ageing</h3>
             <Table minWidth={480}>
               <thead><tr><Th>Bucket</Th><Th right>Outstanding</Th></tr></thead>
               <tbody>{c.ageing.map((b) => <tr key={b.bucket}><Td>{BUCKETS[b.bucket]}</Td><Td right className={b.amount.amountMinor !== '0' && b.bucket !== 'NOT_DUE' ? 'font-medium text-warn-ink' : ''}>{fmtMoney(b.amount)}</Td></tr>)}</tbody>
@@ -95,10 +95,9 @@ function Invoices() {
   const pages = list.data ? Math.max(1, Math.ceil(list.data.total / list.data.pageSize)) : 1;
   return (
     <Card className="py-6" aria-label="Invoices">
-      <div className="w-60 px-6 pb-5"><Field label="Show">{(id) => (
-        <Select id={id} value={view} onChange={(e) => { setView(e.target.value); setPage(1); }}>
+      <Toolbar><FilterSelect label="Show" value={view} onChange={(e) => { setView(e.target.value); setPage(1); }}>
           <option value="">All invoices</option><option value="open">Open (money owed)</option><option value="overdue">Overdue</option><option value="paid">Paid</option><option value="draft">Drafts</option><option value="void">Void</option>
-        </Select>)}</Field></div>
+        </FilterSelect></Toolbar>
       <ErrorNote error={list.error} />
       {list.isLoading ? <Spinner /> : list.data?.items.length === 0 ? <EmptyState title={view ? 'No invoices match' : 'No invoices yet'} body="Create an invoice from agreed work. It gets its number when you issue it." /> : (
         <Table minWidth={800}>
@@ -127,8 +126,7 @@ function Payments({ onRecord }: { onRecord: () => void }) {
   const list = useQuery({ queryKey: ['payments', view], queryFn: () => api<Paged<PaymentSummary>>('/payments', { query: { view, pageSize: 100 } }), placeholderData: (p) => p });
   return (
     <Card className="py-6" aria-label="Payments">
-      <div className="w-60 px-6 pb-5"><Field label="Show">{(id) => (
-        <Select id={id} value={view} onChange={(e) => setView(e.target.value)}><option value="">All payments</option><option value="active">Not reversed</option><option value="unallocated">With unallocated cash</option><option value="reversed">Reversed</option></Select>)}</Field></div>
+      <Toolbar><FilterSelect label="Show" value={view} onChange={(e) => setView(e.target.value)}><option value="">All payments</option><option value="active">Not reversed</option><option value="unallocated">With unallocated cash</option><option value="reversed">Reversed</option></FilterSelect></Toolbar>
       <ErrorNote error={list.error} />
       {list.isLoading ? <Spinner /> : list.data?.items.length === 0 ? <EmptyState title="No payments" body="Record money as it arrives, then apply it to the invoices it settles." action={<Button variant="primary" onClick={onRecord}>Record payment</Button>} /> : (
         <Table minWidth={820}>

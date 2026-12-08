@@ -8,7 +8,10 @@ const out = require('path').join(process.env.E2E_OUT ?? '/tmp/e2e-run', 'estimat
   const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await p.goto(W + '/login'); await p.getByLabel('Email').fill('owner@example.com'); await p.getByLabel('Password').fill('a very long password 1'); await p.getByRole('button', { name: 'Sign in' }).click(); await p.waitForURL('**/dashboard');
   await p.goto(W + '/estimator'); await p.getByRole('heading', { name: 'Price calculator' }).waitFor();
-  await p.getByLabel('Currency', { exact: true }).selectOption('USD'); await p.getByLabel('Hourly rate').fill('45');
+  // Switching currency on a priced estimate asks whether to convert; here we only want USD with our own rate.
+  await p.getByLabel('Currency', { exact: true }).selectOption('USD');
+  const ask = p.locator('dialog[open]'); if (await ask.waitFor({ timeout: 3000 }).then(() => true, () => false)) await ask.getByRole('button', { name: 'Keep the numbers' }).click();
+  await p.getByLabel('Hourly rate').fill('45');
   // Your example: a plain website at 20 h, plus a payment gateway at 10 h, no overheads.
   for (const l of ['Testing', 'Management', 'Contingency']) await p.getByLabel(l, { exact: true }).fill('0');
   await p.getByText('Brochure website, up to 5 pages').click();

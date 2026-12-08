@@ -72,7 +72,7 @@ export function ExpenseDialog({ open, onClose, projectId: fixed, expense }: { op
           <span><span className="font-medium">Bill this to the client</span><span className="block text-[13px] text-muted">It can go on the next invoice for this project, at cost.</span></span></label>}
         <Field label={expense?.receipt ? 'Replace receipt (optional)' : 'Receipt (optional)'} hint={expense?.receipt ? `Attached: ${expense.receipt.title}` : 'A photo or PDF. Kept private.'}>
           {(id, d) => <input id={id} aria-describedby={d} type="file" accept="image/*,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-            className="block w-full text-sm file:mr-3 file:h-9 file:rounded-control file:border-0 file:bg-paper-3 file:px-3 file:text-sm file:font-medium" />}
+            className="block w-full text-sm file:mr-3 file:h-9 file:rounded-control file:border-0 file:bg-sunken file:px-3 file:text-sm file:font-medium" />}
         </Field>
         <ErrorNote error={save.error} />
       </form>

@@ -261,12 +261,20 @@ export interface InvoiceLine { id: string; description: string; quantity: string
 export interface InvoiceDetail extends Omit<InvoiceSummary, 'client'> {
   client: { id: string; name: string }; project: { id: string; name: string; number: string } | null; milestone: { id: string; name: string } | null;
   changeRequest: { id: string; number: string; title: string } | null;
+  /** Set when the invoice was drafted from an accepted proposal's payment term. */
+  scheduledFrom: { proposal: { id: string; number: string }; label: string; share: string | null } | null;
   supplier: { name: string | null; taxId: string | null; address: string | null }; billTo: { name: string | null; taxId: string | null; address: string | null };
   notes: string | null; paymentTermsDays: number; voidReason: string | null; visibility: 'INTERNAL' | 'CLIENT_VISIBLE' | 'SHARED_WITH_SELECTED_CONTACTS'; sharedAt: string | null; issuedAt: string | null;
   totals: { subtotal: MoneyJson; discount: MoneyJson; tax: MoneyJson; total: MoneyJson };
   lines: InvoiceLine[];
   allocations: { id: string; createdAt: string; cash: MoneyJson; withholding: MoneyJson; payment: { id: string; receivedAt: string; method: string; reference: string | null; reversed: boolean } }[];
   creditNotes: { id: string; number: string; reason: string; issuedAt: string; amount: MoneyJson }[];
+}
+/** One agreed payment on a project: a proposal payment term or an approved change, with the invoice that bills it. */
+export interface ScheduleRow {
+  key: string; source: { type: 'proposal' | 'change'; id: string; label: string }; label: string; share: string | null;
+  beforeTax: MoneyJson | null; billedFromTime: boolean; termId?: string; changeRequestId?: string;
+  invoice: { id: string; number: string | null; status: 'DRAFT' | 'ISSUED' | 'VOID'; total: MoneyJson; shared: boolean } | null;
 }
 export interface PaymentSummary {
   id: string; clientId: string; receivedAt: string; method: string; reference: string | null; currency: string; amount: MoneyJson; allocated: MoneyJson; withheld: MoneyJson;

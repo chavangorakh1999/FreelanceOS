@@ -54,8 +54,8 @@ export default function AgreementPage() {
           <Button onClick={() => { setPdfError(null); downloadFile(`/agreements/${id}/versions/${n}/pdf`, `${ag.number}-v${n}.pdf`).catch(setPdfError); }}><Download size={16} aria-hidden="true" />PDF</Button>
           {canVoid && <Button variant="danger" onClick={() => setVoiding(true)}>Void</Button>}</div>} />
       <ErrorNote error={pdfError} />
-      {ag.status === 'VOIDED' && ag.voidReason && <p className="rounded-control bg-stat px-4 py-3 text-ink-2">Voided: {ag.voidReason}</p>}
-      {ag.status === 'EXPIRED' && <p className="rounded-control bg-warn-soft px-4 py-3 text-warn-ink">The signing deadline ({ag.expiresAt && fmtDate(ag.expiresAt)}) has passed. No more signatures can be recorded on this agreement.</p>}
+      {ag.status === 'VOIDED' && ag.voidReason && <p className="rounded-[18px] px-4 py-3 text-sm bg-lilac-50 text-lilac-ink">Voided: {ag.voidReason}</p>}
+      {ag.status === 'EXPIRED' && <p className="rounded-[18px] px-4 py-3 text-sm bg-amber-50 text-amber-ink">The signing deadline ({ag.expiresAt && fmtDate(ag.expiresAt)}) has passed. No more signatures can be recorded on this agreement.</p>}
 
       {!v ? <Spinner /> : v.status === 'DRAFT' ? <DraftEditor key={v.id} agreementId={id} clientId={ag.client.id} version={v} onChanged={refresh} /> : (
         <div className="flex flex-wrap items-start gap-6">
@@ -65,13 +65,13 @@ export default function AgreementPage() {
             {/* A contract reads as one document: one sheet, numbered clauses ruled apart. */}
             <Card className="px-6 py-2 sm:px-8" aria-label="Agreement text">
               <ol>{v.clauses.map((c, i) => (
-                <li key={i} className="border-b border-line py-5 last:border-b-0"><h2 className="mb-1.5 text-base font-semibold">{i + 1}. {c.heading}</h2><p className="whitespace-pre-wrap text-ink-2">{c.body}</p></li>
+                <li key={i} className="border-b border-line py-5 last:border-b-0"><h2 className="mb-1.5 text-[15px] font-semibold">{i + 1}. {c.heading}</h2><p className="whitespace-pre-wrap text-ink-2">{c.body}</p></li>
               ))}</ol>
             </Card>
           </div>
           <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-6">
             <Card className="p-6" aria-labelledby="sig-h">
-              <h2 id="sig-h" className="mb-1 text-lg font-semibold">Signatures</h2>
+              <h2 id="sig-h" className="mb-1 text-[17px] font-semibold">Signatures</h2>
               <p className="mb-4 text-[13px] text-muted">Signers sign in order. Clients sign in their portal and you sign here. For a signature collected another way, record it with its proof.</p>
               <ul className="flex flex-col divide-y divide-line">{v.signers.map((s) => (
                 <li key={s.id} className="py-3">
@@ -87,9 +87,9 @@ export default function AgreementPage() {
               </ul>
             </Card>
             <Card className="p-6" aria-labelledby="trail-h">
-              <h2 id="trail-h" className="mb-4 text-lg font-semibold">Signature trail</h2>
+              <h2 id="trail-h" className="mb-4 text-[17px] font-semibold">Signature trail</h2>
               <ol className="flex flex-col gap-4">{[...v.events].reverse().map((e, i) => (
-                <li key={e.id} className="flex gap-3"><span aria-hidden="true" className={`mt-1 h-5 w-[3px] shrink-0 rounded-sm ${i === 0 ? 'bg-accent' : 'bg-line-strong'}`} />
+                <li key={e.id} className="flex gap-3"><span aria-hidden="true" className={`mt-1.5 size-2.5 shrink-0 rounded-full ${i === 0 ? 'bg-accent' : 'bg-line-strong'}`} />
                   <div><div className="font-medium">{label(e.type)}{e.signerId && `, ${v.signers.find((s) => s.id === e.signerId)?.name ?? ''}`}</div>{e.evidence && <div className="text-ink-2">{e.evidence}</div>}<div className="text-[13px] text-muted">{label(e.method)}, {fmtDateTime(e.occurredAt)}</div></div></li>))}
               </ol>
             </Card>
@@ -129,10 +129,10 @@ function DraftEditor({ agreementId, clientId, version: v, onChanged }: { agreeme
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center gap-2"><AgreementBadge status="DRAFT" /><span className="ml-auto"><SaveState dirty={dirty} pending={save.isPending} failed={save.isError} onSave={() => save.mutate(current)} /></span></div>
-      <p className="rounded-control bg-stat px-4 py-3 text-[13px] text-ink-2">Template clauses are a generic starting point, not legal advice. Review and edit every clause (and replace any <code>[BRACKETED]</code> text) before sending. Once sent, the content is locked.</p>
+      <p className="rounded-[18px] px-4 py-3 text-[13px] bg-lilac-50 text-lilac-ink">Template clauses are a generic starting point, not legal advice. Review and edit every clause (and replace any <code>[BRACKETED]</code> text) before sending. Once sent, the content is locked.</p>
 
       <Card className="p-6" aria-labelledby="signers-h">
-        <h2 id="signers-h" className="mb-4 text-lg font-semibold">Signers</h2>
+        <h2 id="signers-h" className="mb-4 text-[17px] font-semibold">Signers</h2>
         <div className="flex flex-col gap-3">{signers.map((s, i) => (
           <div key={i} className="grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] items-end gap-3">
             <Field label="Role">{(id) => <Select id={id} value={s.role} onChange={(e) => updS(i, { role: e.target.value as Signer['role'] })}><option value="FREELANCER">You (freelancer)</option><option value="CLIENT">Client</option><option value="WITNESS">Witness</option></Select>}</Field>
@@ -154,7 +154,7 @@ function DraftEditor({ agreementId, clientId, version: v, onChanged }: { agreeme
       <div><Button onClick={() => setClauses((a) => [...a, { heading: 'New clause', body: '' }])}><Plus size={16} aria-hidden="true" />Add clause</Button></div>
 
       <ErrorNote error={save.error} />
-      <div className="sticky bottom-4 flex flex-wrap items-center justify-end gap-2 rounded-card border border-line bg-card/95 p-3 shadow-[var(--cast-stock-lift)] backdrop-blur">
+      <div className="sticky bottom-4 flex flex-wrap items-center justify-end gap-2 rounded-full bg-card/95 px-3 py-2.5 shadow-pop backdrop-blur">
         {unfinished > 0 && <span className="mr-auto text-sm text-warn-ink" role="status">Bracketed placeholders remain in {unfinished} {unfinished === 1 ? 'clause' : 'clauses'}</span>}
         <Button variant="primary" onClick={() => { send.reset(); setConfirm(true); }}>Send for signature…</Button>
       </div>

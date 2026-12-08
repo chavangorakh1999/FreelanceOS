@@ -26,33 +26,42 @@ export function CreateMenu() {
   const [logging, setLogging] = useState(false);
   const [spending, setSpending] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const viaKeys = useRef(false);
   const path = usePathname();
   useEffect(() => setOpen(false), [path]);
   useEffect(() => {
     if (!open) return;
     const close = (e: MouseEvent | KeyboardEvent) => {
-      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !ref.current?.contains(e.target as Node)) setOpen(false);
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !ref.current?.contains(e.target as Node)) {
+        setOpen(false);
+        if (e instanceof KeyboardEvent && ref.current?.contains(document.activeElement)) trigger.current?.focus();
+      }
     };
+    // Opened from the keyboard: focus the first item, as a menu button does.
+    if (viaKeys.current) ref.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
     document.addEventListener('mousedown', close); document.addEventListener('keydown', close);
     return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', close); };
   }, [open]);
 
   return (
     <div ref={ref} className="relative">
-      <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={`${btnPrimary} h-9 px-3.5`}>
+      <button ref={trigger} type="button" aria-haspopup="menu" aria-expanded={open}
+        onClick={(e) => { viaKeys.current = e.detail === 0; setOpen((o) => !o); }}
+        onKeyDown={(e) => { if (e.key === 'ArrowDown' && !open) { e.preventDefault(); viaKeys.current = true; setOpen(true); } }} className={`${btnPrimary} h-9 px-3.5`}>
         <Plus size={16} strokeWidth={2.25} aria-hidden="true" />Create<ChevronDown size={14} aria-hidden="true" className="-mr-1 opacity-70" />
       </button>
       {open && (
-        <ul role="menu" aria-label="Create" className="absolute right-0 top-full z-[100] mt-2 w-72 rounded-card border border-line bg-card p-1.5 shadow-[var(--cast-stock-lift)]">
+        <ul role="menu" aria-label="Create" onKeyDown={menuKeys} className="absolute right-0 top-full z-[100] mt-2 w-72 rounded-card bg-card shadow-card p-1.5 shadow-pop">
           {ITEMS.map(({ label, hint, href, icon: Icon }) => (
             <li key={label} role="none">
               {href ? (
-                <Link role="menuitem" href={href} onClick={() => setOpen(false)} className="flex items-start gap-3 rounded-control px-3 py-2.5 hover:bg-paper-2 focus-visible:bg-paper-2">
+                <Link role="menuitem" href={href} onClick={() => setOpen(false)} className="flex items-start gap-3 rounded-control px-3 py-2.5 hover:bg-sunken focus-visible:bg-sunken">
                   <Icon size={18} strokeWidth={1.75} aria-hidden="true" className="mt-0.5 shrink-0 text-ink-2" />
                   <span className="min-w-0"><span className="block text-sm font-medium">{label}</span><span className="block text-[13px] text-muted">{hint}</span></span>
                 </Link>
               ) : (
-                <button type="button" role="menuitem" onClick={() => { setOpen(false); if (label === 'Expense') setSpending(true); else setLogging(true); }} className="flex w-full items-start gap-3 rounded-control px-3 py-2.5 text-left hover:bg-paper-2 focus-visible:bg-paper-2">
+                <button type="button" role="menuitem" onClick={() => { setOpen(false); if (label === 'Expense') setSpending(true); else setLogging(true); }} className="flex w-full items-start gap-3 rounded-control px-3 py-2.5 text-left hover:bg-sunken focus-visible:bg-sunken">
                   <Icon size={18} strokeWidth={1.75} aria-hidden="true" className="mt-0.5 shrink-0 text-ink-2" />
                   <span className="min-w-0"><span className="block text-sm font-medium">{label}</span><span className="block text-[13px] text-muted">{hint}</span></span>
                 </button>
@@ -65,4 +74,14 @@ export function CreateMenu() {
       {spending && <ExpenseDialog open onClose={() => setSpending(false)} />}
     </div>
   );
+}
+
+/** Up, down, Home and End move between menu items; focus wraps. */
+function menuKeys(e: React.KeyboardEvent<HTMLElement>) {
+  const items = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+  const i = items.indexOf(document.activeElement as HTMLElement);
+  const n = e.key === 'ArrowDown' ? i + 1 : e.key === 'ArrowUp' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : null;
+  if (n == null) return;
+  e.preventDefault();
+  items[(n + items.length) % items.length]?.focus();
 }

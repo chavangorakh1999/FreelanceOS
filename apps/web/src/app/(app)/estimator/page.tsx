@@ -9,7 +9,8 @@ import {
   estimateToProposalLines, HourBasis, PaymentPlan, planPayments, MOBILE_FACTOR_SOURCES, MobilePlatform, Money, OVERHEAD_SOURCES, SourceId,
 } from '@freelanceos/shared';
 import { Crumbs } from '@/components/crumbs';
-import { Button, Card, Dialog, ErrorNote, Field, Input, PageHeader, Select } from '@/components/ui';
+import { Button, Card, Dialog, ErrorNote, Field, Input, PageHeader, Select, IconButton } from '@/components/ui';
+import { ConvertCurrencyDialog } from '@/components/finance/convert-currency';
 import { api, Paged, ProjectDetail, ProjectSummary, ProposalDetail, ProposalVersion } from '@/lib/api';
 import { fmtMoney } from '@/lib/format';
 
@@ -47,6 +48,7 @@ export default function EstimatorPage() {
   useEffect(() => { if (loaded) try { localStorage.setItem(STORE, JSON.stringify(s)); } catch { /* unavailable */ } }, [s, loaded]);
   const set = (p: Partial<State>) => setS((x) => ({ ...x, ...p }));
   const [proposing, setProposing] = useState(false);
+  const [converting, setConverting] = useState<string | null>(null); // the currency being switched to, while asking whether to convert
   const [projectId, setProjectIdParam] = useState<string | null>(null);
   const [proposalId, setProposalId] = useState<string | null>(null);
   useEffect(() => { const q = new URLSearchParams(window.location.search); setProjectIdParam(q.get('projectId')); setProposalId(q.get('proposalId')); }, []);
@@ -90,7 +92,7 @@ export default function EstimatorPage() {
       <section aria-labelledby="tpl-h" className="flex flex-col gap-2">
         <h2 id="tpl-h" className="text-sm font-medium text-ink-2">Start from a template</h2>
         <div className="flex flex-wrap gap-2">{ESTIMATE_TEMPLATES.map((t) => (
-          <button key={t.id} type="button" onClick={() => applyTemplate(t.id)} className="btn-card flex flex-col items-start rounded-control px-3.5 py-2 text-left">
+          <button key={t.id} type="button" onClick={() => applyTemplate(t.id)} className="flex flex-col items-start rounded-[16px] bg-card px-4 py-2.5 text-left shadow-[inset_0_0_0_1px_var(--line)] transition-colors hover:bg-lilac-50 hover:shadow-[inset_0_0_0_1px_var(--lilac-300)]">
             <span className="text-sm font-medium">{t.name}</span><span className="text-[12px] text-muted">{t.description}</span>
           </button>))}
         </div>
@@ -100,7 +102,7 @@ export default function EstimatorPage() {
         <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-6">
           {GROUPS.map((g) => (
             <Card key={g} className="py-2" aria-labelledby={`g-${g}`}>
-              <h2 id={`g-${g}`} className="px-5 pb-1 pt-4 text-lg font-semibold">{g}</h2>
+              <h2 id={`g-${g}`} className="px-5 pb-1 pt-4 text-[17px] font-semibold">{g}</h2>
               <ul className="divide-y divide-line">{ESTIMATE_CATALOG.filter((i) => i.group === g).map((i) => {
                 const l = chosen(i.id); const lr = l && lineResult(l);
                 return (
@@ -125,20 +127,20 @@ export default function EstimatorPage() {
             </Card>))}
 
           <Card className="p-5" aria-labelledby="own-h">
-            <h2 id="own-h" className="mb-1 text-lg font-semibold">Your own lines</h2>
+            <h2 id="own-h" className="mb-1 text-[17px] font-semibold">Your own lines</h2>
             <p className="mb-3 text-[13px] text-muted">Anything not listed, with your own hours.</p>
             <ul className="flex flex-col gap-2">{custom.map((l) => (
               <li key={l.key} className="flex items-center gap-2">
                 <Input aria-label="Work item" placeholder="e.g. Booking calendar" value={l.name ?? ''} onChange={(e) => patch(l.key, { name: e.target.value })} className="h-9" />
                 <Input aria-label="Hours" inputMode="decimal" placeholder="Hours" value={l.hours ?? ''} onChange={(e) => patch(l.key, { hours: e.target.value.replace(/[^\d.]/g, '') })} className="h-9 w-24 text-right" />
-                <Button variant="ghost" className="h-9 w-9 shrink-0 px-0" aria-label="Remove line" onClick={() => set({ lines: s.lines.filter((x) => x.key !== l.key) })}><Trash2 size={16} aria-hidden="true" /></Button>
+                <IconButton tone="plain" className="size-9" label="Remove line" onClick={() => set({ lines: s.lines.filter((x) => x.key !== l.key) })}><Trash2 size={16} aria-hidden="true" /></IconButton>
               </li>))}
             </ul>
             <Button className="mt-3 h-9" onClick={() => set({ lines: [...s.lines, { key: key(), name: '', qty: 1, hours: '' }] })}><Plus size={16} aria-hidden="true" />Add a line</Button>
           </Card>
 
           <Card className="p-5" aria-labelledby="src-h">
-            <h2 id="src-h" className="mb-2 text-lg font-semibold">How the numbers work</h2>
+            <h2 id="src-h" className="mb-2 text-[17px] font-semibold">How the numbers work</h2>
             <ol className="mb-4 list-decimal space-y-1 pl-5 text-[13px] text-ink-2">
               <li>Each item’s hours come from published ranges (agency and platform guides; links on every item). <em>Lean</em> uses the low end, <em>Safe</em> the high end, and <em>Expected</em> a weighted average: (low + 4 × likely + high) ÷ 6. Type your own hours to replace any figure.</li>
               <li>Two native apps instead of one cross-platform app multiply the app-side items by {1.65}, since cross-platform saves roughly 30 to 50% (<Sources ids={MOBILE_FACTOR_SOURCES} />).</li>
@@ -151,16 +153,16 @@ export default function EstimatorPage() {
 
         <aside className="flex min-w-0 flex-[1_1_320px] flex-col gap-4 lg:sticky lg:top-20">
           <Card className="flex flex-col gap-4 p-5" aria-labelledby="rate-h">
-            <h2 id="rate-h" className="text-lg font-semibold">Your rate</h2>
+            <h2 id="rate-h" className="text-[17px] font-semibold">Your rate</h2>
             <div className="flex gap-2">
-              <Select aria-label="Currency" value={s.currency} onChange={(e) => set({ currency: e.target.value })} className="w-24">{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</Select>
+              <Select aria-label="Currency" value={s.currency} onChange={(e) => (decimal(s.rate) ? setConverting(e.target.value) : set({ currency: e.target.value }))} className="w-24">{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</Select>
               <Input aria-label="Hourly rate" inputMode="decimal" value={s.rate} onChange={(e) => set({ rate: e.target.value.replace(/[^\d.]/g, '') })} className="text-right" />
               <span className="self-center whitespace-nowrap text-sm text-muted">/ h</span>
             </div>
             {!decimal(s.rate) && <p role="alert" className="-mt-2 text-xs text-danger">Enter your hourly rate.</p>}
-            <div role="radiogroup" aria-label="Hours to use" className="grid grid-cols-3 rounded-control border border-line bg-paper-2 p-0.5">
+            <div role="radiogroup" aria-label="Hours to use" className="groove grid grid-cols-3 rounded-full p-1">
               {BASES.map(([b, label, title]) => <button key={b} type="button" role="radio" aria-checked={s.basis === b} title={title} onClick={() => set({ basis: b })}
-                className={`h-8 rounded-[6px] text-[13px] font-medium ${s.basis === b ? 'bg-card text-ink shadow-card' : 'text-muted hover:text-ink'}`}>{label}</button>)}
+                className={`h-8 rounded-full text-[13px] font-medium ${s.basis === b ? 'groove-on' : 'text-muted hover:text-ink'}`}>{label}</button>)}
             </div>
             {hasMobile && <Field label="Mobile apps">{(id) => <Select id={id} value={s.mobile} onChange={(e) => set({ mobile: e.target.value as MobilePlatform })}>
               <option value="cross">iOS and Android, one cross-platform app</option><option value="one-native">One platform, native</option><option value="two-native">iOS and Android, two native apps (×1.65)</option></Select>}</Field>}
@@ -181,7 +183,7 @@ export default function EstimatorPage() {
           </Card>
 
           <Card className="p-5" aria-labelledby="sum-h">
-            <h2 id="sum-h" className="mb-3 text-lg font-semibold">Estimate</h2>
+            <h2 id="sum-h" className="mb-3 text-[17px] font-semibold">Estimate</h2>
             {!r || r.totalHours === 0 ? <p className="text-muted">Pick a template or tick what the project needs.</p> : (
               <dl className="grid grid-cols-[1fr_auto] gap-y-1.5 text-sm">
                 <dt className="text-ink-2">Build</dt><dd className="text-right tabular-nums">{hrs(r.buildHours)}</dd>
@@ -192,12 +194,12 @@ export default function EstimatorPage() {
                 <dt className="mt-3 text-ink-2">{hrs(r.totalHours)} × {fm(r.rate)}</dt><dd className="mt-3 text-right tabular-nums">{fm(r.gross)}</dd>
                 {r.discount.amountMinor > 0n && <><dt className="text-ink-2">{s.discountKind === 'rate' ? `Discount, billed at ${fm(r.billedRate)}/h` : 'Discount'}</dt><dd className="text-right tabular-nums">−{fm(r.discount)}</dd></>}
                 {r.tax.amountMinor > 0n && <><dt className="text-ink-2">Tax</dt><dd className="text-right tabular-nums">{fm(r.tax)}</dd></>}
-                <dt className="border-t border-line pt-2 text-base font-semibold">Price</dt><dd className="border-t border-line pt-2 text-right text-xl font-semibold tabular-nums">{fm(r.total)}</dd>
+                <dt className="border-t border-line pt-2 text-[15px] font-semibold">Price</dt><dd className="border-t border-line pt-2 text-right text-[20px] font-semibold tracking-[-0.02em] tabular-nums">{fm(r.total)}</dd>
                 <dd className="col-span-2 mt-2 text-[13px] text-muted">You earn {fm(r.effectiveRate)} per hour after discount. Lean to safe: {hrs(r.range.lowHours)} to {hrs(r.range.highHours)}, {fm(r.range.low)} to {fm(r.range.high)} before tax.</dd>
               </dl>)}
           </Card>
           <Card className="flex flex-col gap-3 p-5" aria-labelledby="pay-h">
-            <h2 id="pay-h" className="text-lg font-semibold">Payment terms</h2>
+            <h2 id="pay-h" className="text-[17px] font-semibold">Payment terms</h2>
             <Field label="How the client pays">{(id) => <Select id={id} value={s.plan} onChange={(e) => set({ plan: e.target.value as PlanKind, ...(e.target.value === 'milestone' && s.plan !== 'milestone' ? { deposit: '20', dueDays: '7' } : e.target.value === 'deposit' && s.plan !== 'deposit' ? { deposit: '50' } : e.target.value === 'hourly' && s.plan !== 'hourly' ? { dueDays: '15' } : {}) })}>
               <option value="deposit">Deposit, rest on completion</option><option value="milestone">By milestone</option><option value="monthly">Monthly payments</option><option value="hourly">Hourly, billed as worked</option></Select>}</Field>
             {(s.plan === 'deposit' || s.plan === 'milestone') && <div className="grid grid-cols-2 gap-2">
@@ -210,7 +212,7 @@ export default function EstimatorPage() {
               <Field label="Due in (days)">{(id) => <Input id={id} inputMode="numeric" className="text-right" value={s.dueDays} onChange={(e) => set({ dueDays: e.target.value.replace(/\D/g, '').slice(0, 3) })} />}</Field>
             </div>}
             {payments && (
-              <ul className="flex flex-col divide-y divide-line rounded-control border border-line text-[13px]" aria-label="Payment schedule">
+              <ul className="flex flex-col divide-y divide-line rounded-[16px] bg-sunken text-[13px]" aria-label="Payment schedule">
                 {payments.terms.map((t, i) => (
                   <li key={i} className="flex items-baseline justify-between gap-3 px-3 py-2">
                     <span className="min-w-0 text-ink-2">{t.label}{t.dueInDays ? <span className="text-muted">, due in {t.dueInDays} days</span> : null}</span>
@@ -218,13 +220,20 @@ export default function EstimatorPage() {
                   </li>))}
               </ul>)}
             {payments && <p className="text-[12px] text-muted">{payments.description}</p>}
+            {payments && <p className="text-[12px] text-ink-2">{payments.pricingModel === 'HOURLY'
+              ? 'The proposal lists each feature in hours at your rate. Invoices come from the hours you log.'
+              : `The proposal prices ${payments.pricingModel === 'MILESTONE' ? 'each phase' : 'each deliverable'} at a fixed amount. When the client accepts, ${payments.terms.length === 1 ? 'one draft invoice is' : `${payments.terms.length} draft invoices are`} created, one per payment, for you to release as each falls due.`}</p>}
           </Card>
         </aside>
       </div>
       {r && r.totalHours > 0 && (
-        <a href="#sum-h" className="sticky bottom-3 z-10 flex items-center justify-between gap-3 rounded-card border border-line bg-card/95 px-4 py-3 shadow-[var(--cast-stock-lift)] backdrop-blur lg:hidden">
-          <span className="text-sm text-ink-2">{hrs(r.totalHours)} × {fm(r.billedRate)}</span><span className="text-lg font-semibold tabular-nums">{fm(r.total)}</span>
+        <a href="#sum-h" className="sticky bottom-3 z-10 flex items-center justify-between gap-3 rounded-full bg-card/95 px-5 py-3 shadow-pop backdrop-blur lg:hidden">
+          <span className="text-sm text-ink-2">{hrs(r.totalHours)} × {fm(r.billedRate)}</span><span className="text-[17px] font-semibold tabular-nums">{fm(r.total)}</span>
         </a>)}
+      {converting && <ConvertCurrencyDialog from={s.currency} to={converting} sample={s.rate}
+        onCancel={() => setConverting(null)}
+        onKeepNumbers={() => { set({ currency: converting }); setConverting(null); }}
+        onConvert={(conv) => { set({ currency: converting, rate: conv(s.rate), ...(s.discountKind === 'amount' || s.discountKind === 'rate' ? { discountValue: conv(s.discountValue) } : {}) }); setConverting(null); }} />}
       {proposing && input && r && payments && <ProposalDialog input={input} result={r} payments={payments} projectId={projectId} onClose={() => setProposing(false)} />}
     </>
   );
@@ -237,10 +246,10 @@ function Sources({ ids }: { ids: SourceId[] }) {
 
 function Stepper({ value, onChange, label }: { value: number; onChange: (n: number) => void; label: string }) {
   return (
-    <span className="inline-flex h-9 items-center rounded-control border border-muted/60 bg-card" role="group" aria-label={label}>
-      <button type="button" aria-label="Fewer" className="flex size-8 items-center justify-center text-muted hover:text-ink" onClick={() => onChange(Math.max(1, value - 1))}><Minus size={14} aria-hidden="true" /></button>
+    <span className="inline-flex h-9 items-center rounded-full border border-line-strong bg-sunken" role="group" aria-label={label}>
+      <button type="button" aria-label="Fewer" className="flex size-8 items-center justify-center rounded-full text-muted hover:bg-card hover:text-ink" onClick={() => onChange(Math.max(1, value - 1))}><Minus size={14} aria-hidden="true" /></button>
       <span className="w-6 text-center text-sm tabular-nums" aria-live="polite">{value}</span>
-      <button type="button" aria-label="More" className="flex size-8 items-center justify-center text-muted hover:text-ink" onClick={() => onChange(Math.min(200, value + 1))}><Plus size={14} aria-hidden="true" /></button>
+      <button type="button" aria-label="More" className="flex size-8 items-center justify-center rounded-full text-muted hover:bg-card hover:text-ink" onClick={() => onChange(Math.min(200, value + 1))}><Plus size={14} aria-hidden="true" /></button>
     </span>
   );
 }
@@ -265,12 +274,12 @@ function ProposalDialog({ input, result, payments, projectId: fixed, onClose }: 
       const basis = input.basis === 'low' ? 'the low end of' : input.basis === 'high' ? 'the high end of' : 'a weighted average of';
       await api(`/proposals/${p.id}/versions/1`, { method: 'PUT', body: {
         pricingModel: payments.pricingModel, currency: input.currency,
-        summary: `Estimated at ${result.totalHours} hours, including testing, project management and a contingency for unknowns. ${payments.description}`,
+        summary: payments.pricingModel === 'HOURLY' ? `Estimated at ${result.totalHours} hours, including testing, project management and a contingency for unknowns. ${payments.description}` : payments.description,
         sections: [
           { kind: 'SCOPE', title: 'Scope', body: result.lines.map((l) => `- ${l.name}${l.qty > 1 ? ` (${l.qty})` : ''}`).join('\n') },
           { kind: 'ASSUMPTIONS', title: 'How this was estimated', body: `Hours per item use ${basis} published industry ranges, adjusted where noted. Testing, project management and contingency are added as a share of the build. Work beyond this scope is quoted separately through a change request.` },
         ],
-        lineItems: estimateToProposalLines(input, result),
+        lineItems: estimateToProposalLines(input, result, payments.pricingModel),
         paymentTerms: payments.terms,
       } });
       return p.id;
@@ -284,7 +293,7 @@ function ProposalDialog({ input, result, payments, projectId: fixed, onClose }: 
         {fixed && chosen ? <p className="text-ink-2">For <strong>{chosen.name}</strong>, {chosen.client.name}.</p>
           : <Field label="Project" hint="Start a project from its lead first if it is not listed.">{(id, d) => <Select id={id} aria-describedby={d} value={projectId} onChange={(e) => { setProjectId(e.target.value); setTitle(''); }}><option value="">Choose a project…</option>{open.map((p) => <option key={p.id} value={p.id}>{p.name}, {p.client.name}</option>)}</Select>}</Field>}
         <Field label="Proposal title">{(id) => <Input id={id} value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Website rebuild" />}</Field>
-        <p className="text-[13px] text-muted">{estimateToProposalLines(input, result).length} hourly lines totalling {fm(result.total)}. {payments.description} It opens as a draft you can edit before sharing.</p>
+        <p className="text-[13px] text-muted">{linesText(estimateToProposalLines(input, result, payments.pricingModel).length, payments.pricingModel)} totalling {fm(result.total)}. {payments.description} It opens as a draft you can edit before sharing.</p>
         <ErrorNote error={create.error} />
       </form>
     </Dialog>
@@ -303,7 +312,7 @@ function UseInProposal({ proposal, input, result, payments }: { proposal: Propos
         pricingModel: payments!.pricingModel, currency: input!.currency, validUntil: v.validUntil ? v.validUntil.slice(0, 10) : null,
         summary: v.summary ?? `Estimated at ${result!.totalHours} hours. ${payments!.description}`,
         sections: v.sections.map((x) => ({ kind: x.kind, title: x.title, body: x.body })),
-        lineItems: estimateToProposalLines(input!, result!), paymentTerms: payments!.terms,
+        lineItems: estimateToProposalLines(input!, result!, payments!.pricingModel), paymentTerms: payments!.terms,
       } });
     },
     // The proposal page must load the new pricing, not a cached copy.
@@ -316,4 +325,10 @@ function UseInProposal({ proposal, input, result, payments }: { proposal: Propos
       {use.error ? <ErrorNote error={use.error} /> : <span className="text-[12px] text-muted">Replaces its pricing and payment terms; text is kept.</span>}
     </div>
   );
+}
+
+/** How the proposal will be priced, in words: hours for hourly work, phases for milestones, deliverables for a fixed price. */
+function linesText(n: number, model: 'HOURLY' | 'FIXED' | 'MILESTONE') {
+  const what = model === 'HOURLY' ? ['hourly line', 'hourly lines'] : model === 'MILESTONE' ? ['phase priced on delivery', 'phases, each priced on delivery'] : ['fixed-price deliverable', 'fixed-price deliverables'];
+  return `${n} ${n === 1 ? what[0] : what[1]}`;
 }

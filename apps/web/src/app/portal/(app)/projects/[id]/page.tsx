@@ -53,7 +53,7 @@ export default function PortalProjectPage() {
 
       {mine.length > 0 && (
         <Card className="border-accent/30 bg-accent-soft/40 p-5 sm:p-6" aria-labelledby="wy-h">
-          <h2 id="wy-h" className="mb-1 flex items-center gap-2 text-lg font-semibold">Waiting on you <Badge tone="warn">{mine.length}</Badge></h2>
+          <h2 id="wy-h" className="mb-1 flex items-center gap-2 text-[17px] font-semibold">Waiting on you <Badge tone="warn">{mine.length}</Badge></h2>
           <p className="mb-2 text-ink-2">{p.name} needs these from you. Mark each one done when it is ready.</p>
           <ul className="flex flex-col divide-y divide-line">{mine.map(row)}</ul>
           <ErrorNote error={complete.error} />
@@ -62,7 +62,7 @@ export default function PortalProjectPage() {
       {review && (
         <Card className="border-accent/30 bg-accent-soft/40 p-5 sm:p-6" aria-labelledby="rv-h">
           <div className="flex flex-wrap items-start justify-between gap-4">
-            <div><h2 id="rv-h" className="text-lg font-semibold">Scope version {review.versionNumber} is ready for your review</h2><p className="text-ink-2">Approving freezes this version as the agreed scope. Anything later goes through a change request.</p></div>
+            <div><h2 id="rv-h" className="text-[17px] font-semibold">Scope version {review.versionNumber} is ready for your review</h2><p className="text-ink-2">Approving freezes this version as the agreed scope. Anything later goes through a change request.</p></div>
             {s?.canDecide && <div className="flex flex-wrap gap-2"><Button onClick={() => setDecision('CHANGES_REQUESTED')}>Ask for changes</Button><Button variant="primary" onClick={() => setDecision('APPROVED')}>Approve scope</Button></div>}
           </div>
           <ScopeList version={review} />
@@ -70,14 +70,14 @@ export default function PortalProjectPage() {
       )}
       {s?.baseline && (
         <Card className="p-5 sm:p-6" aria-labelledby="bl-h">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 id="bl-h" className="text-lg font-semibold">Agreed scope</h2><ScopeBadge status="APPROVED" /></div>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 id="bl-h" className="text-[17px] font-semibold">Agreed scope</h2><ScopeBadge status="APPROVED" /></div>
           <p className="mb-3 text-[13px] text-muted">Version {s.baseline.versionNumber}{s.baseline.approvedAt ? `, approved ${fmtDate(s.baseline.approvedAt)}` : ''}</p>
           <ScopeList version={s.baseline} />
         </Card>
       )}
 
       <Card className="p-5 sm:p-6" aria-labelledby="ms-h">
-        <h2 id="ms-h" className="mb-4 text-lg font-semibold">Milestones</h2>
+        <h2 id="ms-h" className="mb-4 text-[17px] font-semibold">Milestones</h2>
         {p.milestones.length === 0 ? <p className="text-muted">No milestones have been shared yet.</p> : (
           <ul className="flex flex-col gap-5">
             {p.milestones.map((m) => (
@@ -100,7 +100,7 @@ export default function PortalProjectPage() {
       </Card>
 
       <Card className="p-5 sm:p-6" aria-labelledby="ch-h">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3"><h2 id="ch-h" className="text-lg font-semibold">Change requests</h2>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3"><h2 id="ch-h" className="text-[17px] font-semibold">Change requests</h2>
           {me.role === 'APPROVER' && s?.baseline && <Button onClick={() => setRaising(true)}><Plus size={16} aria-hidden="true" />Request a change</Button>}</div>
         {changes.data?.length === 0 ? <p className="text-muted">No change requests. If you need something added or altered after scope was agreed, request it here.</p> : (
           <ul className="divide-y divide-line">{changes.data?.map((c) => (

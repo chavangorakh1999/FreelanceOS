@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { NewInvoiceDialog } from '@/components/finance/new-invoice';
+import { BillingSchedule } from '@/components/finance/billing-schedule';
 import { AgreementBadge, InvoiceBadge, ProposalBadge } from '@/components/status';
 import { Button, Card, Dialog, EmptyState, ErrorNote, Field, Input, RowLink, Select, Spinner, Table, Td, Th, btnSecondary } from '@/components/ui';
 import { AgreementSummary, api, InvoiceSummary, Paged, ProjectDetail, ProposalSummary, TemplateInfo } from '@/lib/api';
@@ -23,7 +24,7 @@ export function ProposalsTab({ project, closed }: { project: ProjectDetail; clos
     <Button variant="primary" onClick={() => setCreating(true)}><Plus size={16} aria-hidden="true" />New proposal</Button></div>;
   return (
     <Card className="py-6" aria-labelledby="pp-h">
-      <div className="flex flex-wrap items-center justify-between gap-3 px-6 pb-4"><h2 id="pp-h" className="text-lg font-semibold">Proposals</h2>{list.data?.items.length ? actions : null}</div>
+      <div className="flex flex-wrap items-center justify-between gap-3 px-6 pb-4"><h2 id="pp-h" className="text-[17px] font-semibold">Proposals</h2>{list.data?.items.length ? actions : null}</div>
       <ErrorNote error={list.error} />
       {list.isLoading ? <Spinner /> : list.data?.items.length === 0 ? (
         <EmptyState title="No proposal yet" body={`Write the offer for ${project.client.name}: from a template, or priced with the calculator. It is filed under this project.`} action={actions} />
@@ -114,7 +115,7 @@ export function AgreementsTab({ project, closed }: { project: ProjectDetail; clo
   const action = !closed && <Button variant="primary" disabled={create.isPending} onClick={() => create.mutate()}><Plus size={16} aria-hidden="true" />{create.isPending ? 'Drafting…' : from ? `Draft agreement from ${from.number}` : 'New agreement'}</Button>;
   return (
     <Card className="py-6" aria-labelledby="pa-h">
-      <div className="flex flex-wrap items-center justify-between gap-3 px-6 pb-4"><h2 id="pa-h" className="text-lg font-semibold">Agreements</h2>{list.data?.items.length ? action : null}</div>
+      <div className="flex flex-wrap items-center justify-between gap-3 px-6 pb-4"><h2 id="pa-h" className="text-[17px] font-semibold">Agreements</h2>{list.data?.items.length ? action : null}</div>
       <div className="px-6"><ErrorNote error={list.error ?? create.error} /></div>
       {list.isLoading ? <Spinner /> : list.data?.items.length === 0 ? (
         <EmptyState title="No agreement yet" body={from ? `${from.number} was accepted. Draft the agreement from it: the clauses, client and signers are filled in.` : 'Draft the services agreement for this project. Once a proposal is accepted it can be drafted from that.'} action={action} />
@@ -143,8 +144,9 @@ export function InvoicesTab({ project, closed }: { project: ProjectDetail; close
   return (
     <div className="flex flex-col gap-6">
     <ProfitCard projectId={project.id} />
+    <BillingSchedule projectId={project.id} clientId={project.client.id} closed={closed} />
     <Card className="py-6" aria-labelledby="pi-h">
-      <div className="flex flex-wrap items-center justify-between gap-3 px-6 pb-4"><h2 id="pi-h" className="text-lg font-semibold">Invoices</h2>{list.data?.items.length ? action : null}</div>
+      <div className="flex flex-wrap items-center justify-between gap-3 px-6 pb-4"><h2 id="pi-h" className="text-[17px] font-semibold">Invoices</h2>{list.data?.items.length ? action : null}</div>
       <ErrorNote error={list.error} />
       {list.isLoading ? <Spinner /> : list.data?.items.length === 0 ? (
         <EmptyState title="No invoices yet" body={`Bill ${project.client.name} for this project: a milestone, a deposit or hours worked.`} action={action} />
@@ -161,7 +163,7 @@ export function InvoicesTab({ project, closed }: { project: ProjectDetail; close
             </RowLink>))}
           </tbody>
         </Table>)}
-      <NewInvoiceDialog open={creating} onClose={() => { setCreating(false); void qc.invalidateQueries({ queryKey: ['invoices'] }); }} defaultClientId={project.client.id} defaultProjectId={project.id} />
+      <NewInvoiceDialog open={creating} onClose={() => { setCreating(false); void qc.invalidateQueries({ queryKey: ['invoices'] }); void qc.invalidateQueries({ queryKey: ['billing-schedule'] }); }} defaultClientId={project.client.id} defaultProjectId={project.id} />
     </Card>
     <ExpenseList projectId={project.id} closed={project.status === 'CANCELLED'} />
     </div>
@@ -186,7 +188,7 @@ export function NextStep({ project, go }: { project: ProjectDetail; go: (tab: 'p
   if (!step) return null;
   return (
     <Card className="flex flex-wrap items-center justify-between gap-4 border-accent/30 bg-accent-soft/40 p-5" aria-labelledby="next-h">
-      <div><p className="text-[13px] font-medium text-accent">Next step</p><h2 id="next-h" className="text-lg font-semibold">{step[0]}</h2><p className="text-ink-2">{step[1]}</p></div>
+      <div><p className="text-[13px] font-medium text-accent">Next step</p><h2 id="next-h" className="text-[17px] font-semibold">{step[0]}</h2><p className="text-ink-2">{step[1]}</p></div>
       <Button variant="primary" onClick={() => go(step[2])}>{step[3]}</Button>
     </Card>
   );

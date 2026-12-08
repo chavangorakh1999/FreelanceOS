@@ -120,6 +120,8 @@ export class ProjectsService {
       });
       // A project started from a proposal or agreement holds them from then on.
       if (proposal) await tx.proposal.updateMany({ where: { id: proposal.id, projectId: null }, data: { projectId: project.id } });
+      // Its scheduled invoices (drafted at acceptance) now belong to the project too.
+      if (proposal) await tx.invoice.updateMany({ where: { workspaceId: a.workspaceId, projectId: null, paymentTerm: { version: { proposalId: proposal.id } } }, data: { projectId: project.id } });
       if (dto.agreementId) await tx.agreement.updateMany({ where: { id: dto.agreementId, projectId: null }, data: { projectId: project.id } });
       await this.audit.record(tx, { workspaceId: a.workspaceId, actorId: a.userId, action: 'project.created', targetType: 'project', targetId: project.id, ip: a.ip, metadata: { number, engagementId: engagement?.id ?? null, proposalId: proposal?.id ?? null, agreementId: dto.agreementId ?? null } });
       return present(project);

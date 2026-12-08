@@ -45,13 +45,13 @@ export default function PortalInvoicePage() {
           {BigInt(i.balance.cashReceived.amountMinor) > 0n && <><dt className="text-muted">Paid</dt><dd className="text-right">−{fmtMoney(i.balance.cashReceived)}</dd></>}
           {BigInt(i.balance.withheld.amountMinor) > 0n && <><dt className="text-muted">Tax withheld</dt><dd className="text-right">−{fmtMoney(i.balance.withheld)}</dd></>}
           {BigInt(i.balance.credited.amountMinor) > 0n && <><dt className="text-muted">Credited</dt><dd className="text-right">−{fmtMoney(i.balance.credited)}</dd></>}
-          <dt className="pt-1 text-base font-semibold">Balance due</dt><dd className="pt-1 text-right text-base font-semibold">{fmtMoney(i.balance.outstanding)}</dd>
+          <dt className="pt-1 text-[15px] font-semibold">Balance due</dt><dd className="pt-1 text-right text-[15px] font-semibold">{fmtMoney(i.balance.outstanding)}</dd>
         </dl>
         {i.notes && <p className="mt-5 whitespace-pre-wrap text-ink-2">{i.notes}</p>}
       </Card>
 
       {i.payments.length > 0 && (
-        <Card className="p-5 sm:p-6" aria-labelledby="pay-h"><h2 id="pay-h" className="mb-3 text-lg font-semibold">Payments received</h2>
+        <Card className="p-5 sm:p-6" aria-labelledby="pay-h"><h2 id="pay-h" className="mb-3 text-[17px] font-semibold">Payments received</h2>
           <ul className="divide-y divide-line">{i.payments.map((p, n) => <li key={n} className="flex justify-between gap-3 py-2.5"><span>{fmtDate(p.receivedAt)}, {p.method.toLowerCase().replace(/_/g, ' ')}</span><span className="font-medium">{fmtMoney(p.cash)}</span></li>)}</ul></Card>
       )}
     </>
@@ -66,7 +66,7 @@ function PayCard({ invoiceId, number, amount, pay: payIn, online }: { invoiceId:
   const notice = useMutation({ mutationFn: () => papi(`/portal/invoices/${invoiceId}/payment-notice`, { body: { reference: reference || undefined } }), onSuccess: () => setTelling(false) });
   return (
     <Card className="border-accent/30 bg-accent-soft/40 p-5 sm:p-6" aria-labelledby="how-h">
-      <h2 id="how-h" className="mb-3 text-lg font-semibold">Pay {amount}</h2>
+      <h2 id="how-h" className="mb-3 text-[17px] font-semibold">Pay {amount}</h2>
       {online && <OnlinePay invoiceId={invoiceId} amount={amount} online={online} />}
       {online && (pay.upiQrSvg || pay.payLink || pay.instructions) && <p className="my-4 text-[13px] text-muted">Or pay another way:</p>}
       {(pay.upiQrSvg || pay.upiLink || pay.payLink || pay.instructions) && <div className="flex flex-wrap items-start gap-6">
@@ -148,8 +148,8 @@ function PaymentReturn({ invoiceId }: { invoiceId: string }) {
     if (verify.data?.status === 'PAID') { void qc.invalidateQueries({ queryKey: ['portal'] }); window.history.replaceState(null, '', window.location.pathname); }
   }, [verify.data?.status, qc]);
   if (!orderId) return null;
-  if (verify.isLoading) return <p role="status" className="rounded-control bg-stat px-4 py-3 text-ink-2">Checking your payment with Cashfree…</p>;
-  if (verify.data?.status === 'PAID') return <p role="status" className="rounded-control bg-ok-soft px-4 py-3 text-ok-ink">Payment received. Thank you.</p>;
-  if (verify.data?.status === 'ACTIVE') return <p role="status" className="rounded-control bg-warn-soft px-4 py-3 text-warn-ink">The payment wasn’t completed. If money left your account it will show here shortly; otherwise you can try again.</p>;
+  if (verify.isLoading) return <p role="status" className="rounded-[18px] px-4 py-3 text-sm bg-lilac-50 text-lilac-ink">Checking your payment with Cashfree…</p>;
+  if (verify.data?.status === 'PAID') return <p role="status" className="rounded-[18px] px-4 py-3 text-sm bg-mint-50 text-mint-ink">Payment received. Thank you.</p>;
+  if (verify.data?.status === 'ACTIVE') return <p role="status" className="rounded-[18px] px-4 py-3 text-sm bg-amber-50 text-amber-ink">The payment wasn’t completed. If money left your account it will show here shortly; otherwise you can try again.</p>;
   return <ErrorNote error={verify.error ?? (verify.data ? new Error('That payment session expired. You can start a new one below.') : null)} />;
 }

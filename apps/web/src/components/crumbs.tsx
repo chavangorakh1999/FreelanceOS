@@ -25,7 +25,7 @@ export function CrumbTrail({ fallback }: { fallback: Crumb[] }) {
   const trail = items ?? fallback;
   return (
     <nav aria-label="Breadcrumb" className="min-w-0">
-      <ol className="flex min-w-0 items-center gap-1.5 text-sm">
+      <ol className="flex min-w-0 items-center gap-1.5 text-[13px]">
         {trail.map((c, i) => {
           const last = i === trail.length - 1;
           return (

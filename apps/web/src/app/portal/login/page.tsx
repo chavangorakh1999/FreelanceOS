@@ -20,7 +20,7 @@ export default function PortalLoginPage() {
   return (
     <PortalFrame>
       <form className="flex flex-col gap-5" onSubmit={async (e) => { e.preventDefault(); setBusy(true); setError(null); try { await login(email, password); } catch (err) { setError(err); setBusy(false); } }}>
-        <div><h1 className="text-[26px] font-semibold leading-9 tracking-tight">Sign in</h1><p className="text-muted">Review proposals, sign agreements and follow your projects.</p></div>
+        <div><h1 className="text-[30px] font-semibold leading-9 tracking-[-0.03em]">Sign in</h1><p className="text-muted">Review proposals, sign agreements and follow your projects.</p></div>
         <Field label="Email">{(id) => <Input id={id} type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />}</Field>
         <Field label="Password">{(id) => <Input id={id} type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />}</Field>
         <Link href="/portal/forgot-password" className="-mt-3 self-end text-[13px] text-accent hover:underline">Forgot password?</Link>

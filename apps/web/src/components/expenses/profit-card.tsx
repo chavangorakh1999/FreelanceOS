@@ -15,7 +15,7 @@ export function ProfitCard({ projectId }: { projectId: string }) {
   if (currencies.length === 0) return null;
   return (
     <Card className="p-6" aria-labelledby="profit-h">
-      <h2 id="profit-h" className="mb-1 text-lg font-semibold">Profit</h2>
+      <h2 id="profit-h" className="mb-1 text-[17px] font-semibold">Profit</h2>
       <p className="mb-4 text-[13px] text-muted">Money received, without the tax on it, minus expenses. {minutes > 0 ? `${hm(minutes)} logged.` : 'No hours logged yet.'}</p>
       {currencies.map((c) => {
         const loss = c.profit.amountMinor.startsWith('-');

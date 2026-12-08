@@ -14,6 +14,7 @@ import { CommentsPanel } from '@/components/comments';
 import { LinkedRecords } from '@/components/linked-records';
 import { AgreementBadge, LockedBadge, ProjectBadge, ProposalBadge } from '@/components/status';
 import { Badge, Button, Card, Dialog, ErrorNote, Field, Input, PageHeader, Select, Spinner, Table, Td, Textarea, Th, btnPrimary, btnSecondary } from '@/components/ui';
+import { ConvertCurrencyDialog } from '@/components/finance/convert-currency';
 import { api, ApiError, downloadFile, ProposalDetail, ProposalVersion, unlessNotFound } from '@/lib/api';
 import { fmtDate, fmtDateTime, fmtMoney, trimDecimal } from '@/lib/format';
 import type { CommentItem } from '@/lib/portal-api';
@@ -68,7 +69,7 @@ export default function ProposalPage() {
 
         <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-6">
           <Card className="p-6" aria-labelledby="act-h">
-            <h2 id="act-h" className="mb-3 text-lg font-semibold">Next steps</h2>
+            <h2 id="act-h" className="mb-3 text-[17px] font-semibold">Next steps</h2>
             <div className="flex flex-col gap-2">
               {isLive && <Button variant="primary" onClick={() => setDeciding(true)}>Record client decision</Button>}
               {/* The next lifecycle step is the primary action, and a step already taken links to its record instead (PRD §8.1). */}
@@ -86,16 +87,18 @@ export default function ProposalPage() {
               ...p.agreements.map((a) => ({ kind: 'Agreement', label: a.number, href: `/agreements/${a.id}`, status: <AgreementBadge status={a.status} /> })),
               ...p.projects.map((x) => ({ kind: 'Project', label: x.name, href: `/projects/${x.id}`, status: <ProjectBadge status={x.status} /> })),
             ]} />
+            {p.status === 'ACCEPTED' && (p.project ?? p.projects[0]) && <p className="mt-3 text-[13px] text-ink-2">Its payment terms are drafted as invoices. Release each one from the <Link className="text-lilac-ink underline" href={`/projects/${(p.project ?? p.projects[0])!.id}?tab=invoices`}>project’s billing schedule</Link> when it falls due.</p>}
+            {p.status === 'ACCEPTED' && !p.project && p.projects.length === 0 && <p className="mt-3 text-[13px] text-ink-2">Its payment terms are drafted as invoices. They move into the project when you start it, and can be released from there.</p>}
             {p.status === 'ACCEPTED' && <p className="mt-3 text-[13px] text-muted">An accepted proposal is final. To change terms, duplicate it as a replacement or handle the change through a change request.</p>}
           </Card>
 
           <Card className="p-6" aria-labelledby="ver-h">
-            <h2 id="ver-h" className="mb-3 text-lg font-semibold">Versions</h2>
+            <h2 id="ver-h" className="mb-3 text-[17px] font-semibold">Versions</h2>
             <ul className="flex flex-col gap-1">
               {p.versions.map((x) => (
                 <li key={x.id}>
                   <button type="button" onClick={() => setPicked(x.versionNumber)} aria-current={x.versionNumber === n ? 'true' : undefined}
-                    className={`flex w-full items-center justify-between gap-3 rounded-control border px-3 py-2.5 text-left ${x.versionNumber === n ? 'border-line-strong bg-stat' : 'border-transparent hover:bg-stat'}`}>
+                    className={`flex w-full items-center justify-between gap-3 rounded-control border px-3 py-2.5 text-left ${x.versionNumber === n ? 'border-line-strong bg-stat' : 'border-transparent hover:bg-sunken'}`}>
                     <span><span className="font-medium">Version {x.versionNumber}</span><span className="block text-[13px] text-muted">{fmtMoney(x.totals.total)}{x.sharedAt ? `, shared ${fmtDate(x.sharedAt)}` : ''}</span></span>
                     <ProposalBadge status={x.status} />
                   </button>
@@ -105,7 +108,7 @@ export default function ProposalPage() {
 
           {p.decisions.length > 0 && (
             <Card className="p-6" aria-labelledby="dec-h">
-              <h2 id="dec-h" className="mb-3 text-lg font-semibold">Decisions</h2>
+              <h2 id="dec-h" className="mb-3 text-[17px] font-semibold">Decisions</h2>
               <ul className="flex flex-col gap-4">{p.decisions.map((d) => (
                 <li key={d.id}><div className="font-medium">{label(d.decision)} <span className="font-normal text-muted"> version {p.versions.find((x) => x.id === d.versionId)?.versionNumber}</span></div>
                   <div className="text-[13px] text-muted">{label(d.channel)}, {fmtDateTime(d.decidedAt)}</div>{d.note && <div className="mt-1 text-ink-2">{d.note}</div>}</li>))}
@@ -135,10 +138,10 @@ function VersionView({ version: v }: { version: ProposalVersion }) {
       </div>
       {v.summary && <Card className="p-6"><p className="whitespace-pre-wrap">{v.summary}</p></Card>}
       {v.sections.map((s, i) => (
-        <Card key={i} className="p-6"><h2 className="mb-2 text-lg font-semibold">{s.title}</h2><p className="whitespace-pre-wrap text-ink-2">{s.body || 'None'}</p></Card>
+        <Card key={i} className="p-6"><h2 className="mb-2 text-[17px] font-semibold">{s.title}</h2><p className="whitespace-pre-wrap text-ink-2">{s.body || 'None'}</p></Card>
       ))}
       <Card className="py-6" aria-labelledby="price-h">
-        <h2 id="price-h" className="px-6 pb-4 text-lg font-semibold">Pricing <span className="text-sm font-normal text-muted"> {label(v.pricingModel)}</span></h2>
+        <h2 id="price-h" className="px-6 pb-4 text-[17px] font-semibold">Pricing <span className="text-sm font-normal text-muted"> {label(v.pricingModel)}</span></h2>
         <Table minWidth={560}>
           <thead><tr><Th>Description</Th><Th right>Qty</Th><Th right>Rate</Th><Th right>Amount</Th></tr></thead>
           <tbody>{v.lineItems.map((l, i) => (<tr key={i}><Td>{l.description}{l.taxBps > 0 && <div className="text-[13px] text-muted">GST {l.taxBps / 100}%</div>}</Td><Td right>{l.quantity} {l.unitLabel}</Td><Td right>{fmtMoney(l.unitRate)}</Td><Td right>{fmtMoney(l.net)}</Td></tr>))}</tbody>
@@ -147,11 +150,11 @@ function VersionView({ version: v }: { version: ProposalVersion }) {
           <Row k="Subtotal" v={fmtMoney(v.totals.subtotal)} />
           {BigInt(v.totals.discount.amountMinor) > 0n && <Row k="Discounts" v={`−${fmtMoney(v.totals.discount)}`} />}
           <Row k="Tax" v={fmtMoney(v.totals.tax)} />
-          <div className="flex justify-between border-t border-dashed border-line-strong pt-3 text-lg font-semibold"><span>Total</span><span>{fmtMoney(v.totals.total)}</span></div>
+          <div className="flex justify-between border-t border-dashed border-line-strong pt-3 text-[17px] font-semibold"><span>Total</span><span>{fmtMoney(v.totals.total)}</span></div>
         </div>
       </Card>
       <Card className="p-6" aria-labelledby="terms-h">
-        <h2 id="terms-h" className="mb-3 text-lg font-semibold">Payment terms</h2>
+        <h2 id="terms-h" className="mb-3 text-[17px] font-semibold">Payment terms</h2>
         <ul className="flex flex-col divide-y divide-line">{v.paymentTerms.map((t, i) => (
           <li key={i} className="flex justify-between gap-4 py-2.5"><span>{t.label}</span><span className="text-ink-2">{[t.percentageBps != null ? `${t.percentageBps / 100}%` : null, t.amount ? fmtMoney(t.amount) : null, t.dueInDays != null ? `within ${t.dueInDays} days` : null].filter(Boolean).join(', ')}</span></li>))}
         </ul>
@@ -179,6 +182,7 @@ function DraftEditor({ proposalId, clientId, version: v, onChanged }: { proposal
   const [lines, setLines] = useState<Line[]>(v.lineItems.map((l) => ({ description: l.description, quantity: trimDecimal(l.quantity), unitLabel: l.unitLabel, unitRate: l.unitRate.decimal, discountPct: String(l.discountBps / 100), taxPct: String(l.taxBps / 100) })));
   const [terms, setTerms] = useState<Term[]>(v.paymentTerms.map((t) => ({ label: t.label, kind: t.kind, percent: bpsToPct(t.percentageBps), dueInDays: t.dueInDays == null ? '' : String(t.dueInDays) })));
   const [sharing, setSharing] = useState(false);
+  const [converting, setConverting] = useState<string | null>(null);
 
   const payload = useMemo(() => ({
     pricingModel, currency, validUntil: validUntil || null, summary: summary || undefined,
@@ -233,16 +237,16 @@ function DraftEditor({ proposalId, clientId, version: v, onChanged }: { proposal
         <span className="ml-auto"><SaveState dirty={dirty} pending={save.isPending} failed={save.isError} onSave={() => save.mutate(current)} /></span>
       </div>
       {(unfinished.length > 0 || summaryUnfinished) && (
-        <p role="status" className="rounded-control bg-warn-soft px-4 py-3 text-warn-ink">
+        <p role="status" className="rounded-[18px] px-4 py-3 text-sm bg-amber-50 text-amber-ink">
           Template guidance in [square brackets] is still in {summaryUnfinished ? 'the summary' : ''}{summaryUnfinished && unfinished.length ? ' and ' : ''}{unfinished.length ? unfinished.join(', ') : ''}. Replace it before sharing.
         </p>
       )}
 
       <Card className="p-6" aria-labelledby="basics-h">
-        <h2 id="basics-h" className="mb-4 text-lg font-semibold">Basics</h2>
+        <h2 id="basics-h" className="mb-4 text-[17px] font-semibold">Basics</h2>
         <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-4">
           <Field label="Pricing model">{(id) => <Select id={id} value={pricingModel} onChange={(e) => setPricingModel(e.target.value)}>{PRICING.map((x) => <option key={x} value={x}>{label(x)}</option>)}</Select>}</Field>
-          <Field label="Currency">{(id) => <Select id={id} value={currency} onChange={(e) => setCurrency(e.target.value)}>{CURRENCIES.map((x) => <option key={x}>{x}</option>)}</Select>}</Field>
+          <Field label="Currency">{(id) => <Select id={id} value={currency} onChange={(e) => (lines.some((l) => Number(l.unitRate) > 0) ? setConverting(e.target.value) : setCurrency(e.target.value))}>{CURRENCIES.map((x) => <option key={x}>{x}</option>)}</Select>}</Field>
           <Field label="Valid until" hint="Required to share.">{(id, d) => <Input id={id} aria-describedby={d} type="date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} />}</Field>
         </div>
         <div className="mt-4"><Field label="Summary (optional)">{(id) => <Textarea id={id} rows={2} value={summary} onChange={(e) => setSummary(e.target.value)} />}</Field></div>
@@ -262,7 +266,7 @@ function DraftEditor({ proposalId, clientId, version: v, onChanged }: { proposal
       <div><Button onClick={() => setSections((s) => [...s, { kind: 'CUSTOM', title: 'New section', body: '' }])}><Plus size={16} aria-hidden="true" />Add section</Button></div>
 
       <Card className="p-6" aria-labelledby="lines-h">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><h2 id="lines-h" className="text-lg font-semibold">Pricing</h2>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><h2 id="lines-h" className="text-[17px] font-semibold">Pricing</h2>
           <Link href={`/estimator?proposalId=${proposalId}`} className="inline-flex items-center gap-1.5 text-sm font-medium text-accent hover:underline"><Calculator size={15} aria-hidden="true" />{lines.length ? 'Re-price with the calculator' : 'Price with the calculator'}</Link></div>
         {lines.length === 0 && <p className="mb-2 rounded-control bg-stat px-4 py-3 text-[13px] text-ink-2">No pricing yet. <Link href={`/estimator?proposalId=${proposalId}`} className="font-medium text-accent hover:underline">Use the price calculator</Link> to fill hours, rate and payment terms from researched estimates, or add lines yourself.</p>}
         <div className="flex flex-col gap-4">
@@ -287,13 +291,18 @@ function DraftEditor({ proposalId, clientId, version: v, onChanged }: { proposal
           {preview.ok ? (<>
             <Row k="Subtotal" v={formatMoney(preview.c.subtotal, { locale: 'en-IN' })} />
             <Row k="Tax" v={formatMoney(preview.c.taxTotal, { locale: 'en-IN' })} />
-            <div className="flex justify-between border-t border-dashed border-line-strong pt-3 text-lg font-semibold"><span>Total</span><span>{formatMoney(preview.c.total, { locale: 'en-IN' })}</span></div>
+            <div className="flex justify-between border-t border-dashed border-line-strong pt-3 text-[17px] font-semibold"><span>Total</span><span>{formatMoney(preview.c.total, { locale: 'en-IN' })}</span></div>
           </>) : <p role="alert" className="text-sm text-danger">{preview.message}</p>}
         </div>
       </Card>
 
+      {converting && <ConvertCurrencyDialog from={currency} to={converting} sample={lines.find((l) => Number(l.unitRate) > 0)?.unitRate}
+        onCancel={() => setConverting(null)}
+        onKeepNumbers={() => { setCurrency(converting); setConverting(null); }}
+        onConvert={(conv) => { setLines((ls) => ls.map((l) => ({ ...l, unitRate: conv(l.unitRate) }))); setCurrency(converting); setConverting(null); }} />}
       <Card className="p-6" aria-labelledby="terms-h">
-        <h2 id="terms-h" className="mb-4 text-lg font-semibold">Payment terms</h2>
+        <h2 id="terms-h" className="mb-1 text-[17px] font-semibold">Payment terms</h2>
+        <p className="mb-4 text-[13px] text-ink-2">Each payment with a percentage or amount becomes one draft invoice when the client accepts; you release it when it falls due. Hourly terms are invoiced from the time you log.</p>
         <div className="flex flex-col gap-3">
           {terms.map((t, i) => (
             <div key={i} className="grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] items-end gap-3">
@@ -312,7 +321,7 @@ function DraftEditor({ proposalId, clientId, version: v, onChanged }: { proposal
       </Card>
 
       <ErrorNote error={save.error && !problems(save.error) ? save.error : null} />
-      <div className="sticky bottom-4 flex flex-wrap items-center justify-end gap-2 rounded-card border border-line bg-card/95 p-3 shadow-[var(--cast-stock-lift)] backdrop-blur">
+      <div className="sticky bottom-4 flex flex-wrap items-center justify-end gap-2 rounded-full bg-card/95 px-3 py-2.5 shadow-pop backdrop-blur">
 
         <Button variant="primary" onClick={() => { share.reset(); setSharing(true); }}>Share with client…</Button>
       </div>

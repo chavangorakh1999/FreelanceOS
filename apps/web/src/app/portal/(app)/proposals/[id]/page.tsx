@@ -45,20 +45,20 @@ export default function PortalProposalPage() {
 
       {p.canDecide && (
         <Card className="flex flex-wrap items-center justify-between gap-4 border-accent/30 bg-accent-soft/40 p-5">
-          <div><h2 className="text-lg font-semibold">Ready for your decision</h2><p className="text-ink-2">Total {fmtMoney(v.totals.total)}. Review the details below.</p></div>
+          <div><h2 className="text-[17px] font-semibold">Ready for your decision</h2><p className="text-ink-2">Total {fmtMoney(v.totals.total)}. Review the details below.</p></div>
           <div className="flex flex-wrap gap-2"><Button onClick={() => setAction('REJECTED')}>Decline</Button><Button onClick={() => setAction('CHANGES_REQUESTED')}>Ask for changes</Button><Button variant="primary" onClick={() => setAction('ACCEPTED')}>Accept</Button></div>
         </Card>
       )}
       {v.decision && (
-        <Card className="p-5"><h2 className="text-lg font-semibold">{v.decision.decision === 'ACCEPTED' ? 'Accepted' : v.decision.decision === 'REJECTED' ? 'Declined' : 'Changes requested'}</h2>
+        <Card className="p-5"><h2 className="text-[17px] font-semibold">{v.decision.decision === 'ACCEPTED' ? 'Accepted' : v.decision.decision === 'REJECTED' ? 'Declined' : 'Changes requested'}</h2>
           <p className="text-ink-2">{v.decision.byYou ? 'You' : 'Someone at your organisation'} decided on {fmtDateTime(v.decision.decidedAt)}.{v.decision.note ? ` “${v.decision.note}”` : ''}</p></Card>
       )}
 
-      {v.summary && <Card className="p-5 sm:p-6"><h2 className="mb-2 text-lg font-semibold">Summary</h2><p className="whitespace-pre-wrap text-ink-2">{v.summary}</p></Card>}
-      {v.sections.map((s) => <Card key={s.id} className="p-5 sm:p-6"><h2 className="mb-2 text-lg font-semibold">{s.title}</h2><p className="whitespace-pre-wrap text-ink-2">{s.body}</p></Card>)}
+      {v.summary && <Card className="p-5 sm:p-6"><h2 className="mb-2 text-[17px] font-semibold">Summary</h2><p className="whitespace-pre-wrap text-ink-2">{v.summary}</p></Card>}
+      {v.sections.map((s) => <Card key={s.id} className="p-5 sm:p-6"><h2 className="mb-2 text-[17px] font-semibold">{s.title}</h2><p className="whitespace-pre-wrap text-ink-2">{s.body}</p></Card>)}
 
       <Card className="p-5 sm:p-6" aria-labelledby="price-h">
-        <h2 id="price-h" className="mb-4 text-lg font-semibold">Pricing</h2>
+        <h2 id="price-h" className="mb-4 text-[17px] font-semibold">Pricing</h2>
         <ul className="divide-y divide-line">
           {v.lineItems.map((l) => (
             <li key={l.id} className="flex items-start justify-between gap-4 py-3"><div className="min-w-0"><div className="font-medium">{l.description}</div><div className="text-[13px] text-muted">{l.quantity} {l.unitLabel} × {fmtMoney(l.unitRate)}{l.taxBps ? `, tax ${l.taxBps / 100}%` : ''}</div></div><div className="shrink-0 font-medium">{fmtMoney(l.net)}</div></li>
@@ -68,11 +68,11 @@ export default function PortalProposalPage() {
           <dt className="text-muted">Subtotal</dt><dd className="text-right">{fmtMoney(v.totals.subtotal)}</dd>
           {BigInt(v.totals.discount.amountMinor) > 0n && <><dt className="text-muted">Discount</dt><dd className="text-right">−{fmtMoney(v.totals.discount)}</dd></>}
           <dt className="text-muted">Tax</dt><dd className="text-right">{fmtMoney(v.totals.tax)}</dd>
-          <dt className="pt-1 text-base font-semibold">Total</dt><dd className="pt-1 text-right text-base font-semibold">{fmtMoney(v.totals.total)}</dd>
+          <dt className="pt-1 text-[15px] font-semibold">Total</dt><dd className="pt-1 text-right text-[15px] font-semibold">{fmtMoney(v.totals.total)}</dd>
         </dl>
       </Card>
       <Card className="p-5 sm:p-6" aria-labelledby="terms-h">
-        <h2 id="terms-h" className="mb-3 text-lg font-semibold">Payment terms</h2>
+        <h2 id="terms-h" className="mb-3 text-[17px] font-semibold">Payment terms</h2>
         <ul className="flex flex-col gap-2">{v.paymentTerms.map((t) => <li key={t.id} className="flex justify-between gap-4"><span>{t.label}</span><span className="text-ink-2">{t.percentageBps != null ? `${t.percentageBps / 100}%` : t.amount ? fmtMoney(t.amount) : ''}{t.dueInDays != null ? `, ${t.dueInDays} days` : ''}</span></li>)}</ul>
       </Card>
 

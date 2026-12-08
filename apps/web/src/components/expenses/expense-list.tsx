@@ -26,7 +26,7 @@ export function ExpenseList({ projectId, closed = false, title = 'Expenses' }: {
   return (
     <Card className="py-6" aria-labelledby="exp-h">
       <div className="flex flex-wrap items-center justify-between gap-3 px-6 pb-4">
-        <div><h2 id="exp-h" className="text-lg font-semibold">{title}</h2>
+        <div><h2 id="exp-h" className="text-[17px] font-semibold">{title}</h2>
           {list.data && list.data.totals.length > 0 && <p className="text-[13px] text-muted">{filtered ? 'Shown' : 'Total'}: {list.data.totals.map((m) => fmtMoney(m)).join(' + ')}</p>}</div>
         <div className="flex flex-wrap items-center gap-2">
           {!projectId && <Select aria-label="Which expenses" className="w-48" value={scope} onChange={(e) => { setScope(e.target.value as typeof scope); setPage(1); }}><option value="">All expenses</option><option value="none">Business (no project)</option><option value="unbilled">Billable, not yet billed</option></Select>}
@@ -61,5 +61,5 @@ export function ExpenseList({ projectId, closed = false, title = 'Expenses' }: {
 }
 
 function IconButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
-  return <button type="button" aria-label={label} title={label} onClick={onClick} className="flex size-8 items-center justify-center rounded-control text-muted hover:bg-paper-3 hover:text-ink">{children}</button>;
+  return <button type="button" aria-label={label} title={label} onClick={onClick} className="flex size-8 items-center justify-center rounded-control text-muted hover:bg-sunken hover:text-ink">{children}</button>;
 }

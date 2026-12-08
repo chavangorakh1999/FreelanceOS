@@ -39,7 +39,7 @@ export function LogTimeDialog({ open, onClose }: { open: boolean; onClose: () =>
     <Dialog open={open} onClose={close} title="Log time"
       footer={<><Button onClick={close}>{done ? 'Done' : 'Cancel'}</Button><Button disabled={!projectId || start.isPending} onClick={() => start.mutate()}><Play size={14} aria-hidden="true" />Start timer</Button><Button variant="primary" type="submit" form="log-time" disabled={!projectId || !minutes || add.isPending}>{add.isPending ? 'Adding…' : `Add${minutes ? ` ${hm(minutes)}` : ''}`}</Button></>}>
       <form id="log-time" className="grid gap-4" onSubmit={(e) => { e.preventDefault(); if (projectId && minutes && !add.isPending) add.mutate(); }}>
-        {done && <p role="status" className="rounded-control bg-ok-soft px-3 py-2 text-sm text-ok-ink">{done} Add more, or close.</p>}
+        {done && <p role="status" className="rounded-[18px] px-4 py-3 text-[13px] bg-mint-50 text-mint-ink">{done} Add more, or close.</p>}
         <Field label="Project">{(id) => <Select id={id} value={projectId} onChange={(e) => setProjectId(e.target.value)}>{live.length === 0 && <option value="">No open projects</option>}{live.map((p) => <option key={p.id} value={p.id}>{p.name}, {p.client.name}</option>)}</Select>}</Field>
         <div className="grid grid-cols-[minmax(0,1fr)_160px] gap-3">
           <Field label="Hours" hint="1:30, 1.5h or 90m" error={dur && !minutes ? 'Try 1:30, 1.5h or 90m' : undefined}>{(id, d) => <Input id={id} aria-describedby={d} autoFocus value={dur} onChange={(e) => setDur(e.target.value)} />}</Field>

@@ -43,7 +43,7 @@ export function ClientAccessCard({ projectId, clientId, onChanged }: { projectId
   return (
     <Card className="min-w-0 flex-[1_1_320px] p-6" aria-labelledby="access-h">
       <div className="mb-1 flex items-center justify-between gap-3">
-        <h2 id="access-h" className="text-lg font-semibold">Client access</h2>
+        <h2 id="access-h" className="text-[17px] font-semibold">Client access</h2>
         {q.data && <Badge tone={q.data.shared ? 'success' : 'neutral'}>{q.data.shared ? 'Shared' : 'Private'}</Badge>}
       </div>
       <p className="mb-4 text-[13px] text-muted">Tick who at the client can see this project, its client-visible tasks and its shared files. People not in the portal yet get an invitation.</p>

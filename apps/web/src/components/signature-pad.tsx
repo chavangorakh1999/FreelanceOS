@@ -75,10 +75,10 @@ export function SignaturePad({ name, onChange }: { name: string; onChange: (v: S
 
   return (
     <div className="flex flex-col gap-2">
-      <div role="radiogroup" aria-label="How to sign" className="inline-flex w-fit rounded-control border border-line bg-paper-2 p-0.5">
+      <div role="radiogroup" aria-label="How to sign" className="groove inline-flex w-fit rounded-full p-1">
         {MODES.map(([m, label, Icon]) => (
           <button key={m} type="button" role="radio" aria-checked={mode === m} onClick={() => choose(m)}
-            className={`inline-flex h-8 items-center gap-1.5 rounded-[6px] px-3 text-[13px] font-medium ${mode === m ? 'bg-card text-ink shadow-card' : 'text-muted hover:text-ink'}`}>
+            className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium ${mode === m ? 'bg-card text-ink shadow-card' : 'text-muted hover:text-ink'}`}>
             <Icon className="h-3.5 w-3.5" aria-hidden />{label}
           </button>))}
       </div>
@@ -91,7 +91,7 @@ export function SignaturePad({ name, onChange }: { name: string; onChange: (v: S
           <canvas ref={canvas} aria-label="Draw your signature here" className="h-full w-full cursor-crosshair touch-none"
             onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
           {!drawn && <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-muted">Sign here with your mouse, finger or pen</span>}
-          {drawn && <button type="button" onClick={clear} className="absolute right-2 top-2 inline-flex h-7 items-center gap-1 rounded-[6px] bg-paper-3 px-2 text-xs text-ink-2 hover:text-ink"><Eraser className="h-3.5 w-3.5" aria-hidden />Clear</button>}
+          {drawn && <button type="button" onClick={clear} className="absolute right-2 top-2 inline-flex h-7 items-center gap-1 rounded-full bg-sunken px-2.5 text-xs text-ink-2 hover:text-ink"><Eraser className="h-3.5 w-3.5" aria-hidden />Clear</button>}
         </>)}
         {mode === 'UPLOADED' && (
           <label className="flex h-full cursor-pointer flex-col items-center justify-center gap-1 px-4 text-center">

@@ -62,12 +62,19 @@ describe('everything after the lead lives in a project', () => {
     const m = await latest((await post('/proposals', { projectId: project.id, title: 'Store rebuild' }).expect(201)).body.id);
     expect(m.pricingModel).toBe('MILESTONE');
     expect(m.sections.map((x) => x.title)).toContain('Milestones and payments');
-    expect(m.paymentTerms.map((t) => [t.kind, t.percentageBps])).toEqual([['UPFRONT', 2000], ['MILESTONE', 6000], ['ON_COMPLETION', 2000]]);
+    expect(m.paymentTerms.map((t) => [t.kind, t.percentageBps])).toEqual([['UPFRONT', 2000], ['MILESTONE', 3000], ['MILESTONE', 3000], ['ON_COMPLETION', 2000]]);
 
     // "Write proposal" from the lead uses terms of the same type.
     const q = await latest((await post('/proposals', { projectId: project.id, title: 'Quick', quick: true }).expect(201)).body.id);
     expect(q.pricingModel).toBe('MILESTONE');
-    expect(q.paymentTerms.map((t) => t.kind)).toEqual(['UPFRONT', 'MILESTONE', 'ON_COMPLETION']);
+    expect(q.paymentTerms.map((t) => t.kind)).toEqual(['UPFRONT', 'MILESTONE', 'MILESTONE', 'ON_COMPLETION']);
+
+    // Once the project has milestones, each one is a payment of its own (and so its own invoice).
+    for (const name of ['Design', 'Build', 'Launch']) await post(`/projects/${project.id}/milestones`, { name }).expect(201);
+    const ms = await latest((await post('/proposals', { projectId: project.id, title: 'By milestone' }).expect(201)).body.id);
+    expect(ms.paymentTerms.map((t) => [t.label, t.kind, t.percentageBps])).toEqual([
+      ['Kickoff', 'UPFRONT', 2000], ['Design delivered', 'MILESTONE', 2666], ['Build delivered', 'MILESTONE', 2666], ['Launch delivered', 'ON_COMPLETION', 2668],
+    ]);
 
     // A template picked by name is used as chosen.
     const fixed = tpls.find((t) => t.pricingModel === 'FIXED')!;

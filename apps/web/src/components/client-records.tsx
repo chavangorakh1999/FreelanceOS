@@ -14,7 +14,7 @@ export function ClientDeals({ clientId, archived }: { clientId: string; archived
   return (
     <div className="flex flex-col gap-6">
       <Card className="py-6" aria-labelledby="cp-h">
-        <div className="flex items-center justify-between gap-3 px-6 pb-4"><h2 id="cp-h" className="text-lg font-semibold">Proposals</h2>
+        <div className="flex items-center justify-between gap-3 px-6 pb-4"><h2 id="cp-h" className="text-[17px] font-semibold">Proposals</h2>
 </div>
         <ErrorNote error={proposals.error} />
         {proposals.isLoading ? <Spinner /> : proposals.data?.items.length === 0 ? <EmptyState title="No proposals yet" body="Proposals are written inside a project: start one from a lead or with New project." /> : (
@@ -30,7 +30,7 @@ export function ClientDeals({ clientId, archived }: { clientId: string; archived
           </Table>)}
       </Card>
       <Card className="py-6" aria-labelledby="ca-h">
-        <h2 id="ca-h" className="px-6 pb-4 text-lg font-semibold">Agreements</h2>
+        <h2 id="ca-h" className="px-6 pb-4 text-[17px] font-semibold">Agreements</h2>
         <ErrorNote error={agreements.error} />
         {agreements.isLoading ? <Spinner /> : agreements.data?.items.length === 0 ? <EmptyState title="No agreements yet" body="Agreements are created from an accepted proposal." /> : (
           <Table minWidth={560}>
@@ -52,7 +52,7 @@ export function ClientProjects({ clientId, archived }: { clientId: string; archi
   const q = useQuery({ queryKey: ['projects', { clientId }], queryFn: () => api<Paged<ProjectSummary>>('/projects', { query: { clientId, pageSize: 100 } }) });
   return (
     <Card className="py-6" aria-labelledby="cpr-h">
-      <div className="flex items-center justify-between gap-3 px-6 pb-4"><h2 id="cpr-h" className="text-lg font-semibold">Projects</h2>
+      <div className="flex items-center justify-between gap-3 px-6 pb-4"><h2 id="cpr-h" className="text-[17px] font-semibold">Projects</h2>
         {!archived && <Link href={`/projects?new=1&clientId=${clientId}`} className={btnSecondary}>New project</Link>}</div>
       <ErrorNote error={q.error} />
       {q.isLoading ? <Spinner /> : q.data?.items.length === 0 ? <EmptyState title="No projects yet" body="Start a project once the work is agreed, usually from an accepted proposal." /> : (
@@ -76,7 +76,7 @@ export function ClientMoney({ clientId, archived }: { clientId: string; archived
   return (
     <div className="flex flex-col gap-6">
       <Card className="py-6" aria-labelledby="ci-h">
-        <div className="flex items-center justify-between gap-3 px-6 pb-4"><h2 id="ci-h" className="text-lg font-semibold">Invoices</h2>
+        <div className="flex items-center justify-between gap-3 px-6 pb-4"><h2 id="ci-h" className="text-[17px] font-semibold">Invoices</h2>
           {!archived && <Link href={`/finance?tab=invoices&new=1&clientId=${clientId}`} className={btnSecondary}>New invoice</Link>}</div>
         <ErrorNote error={invoices.error} />
         {invoices.isLoading ? <Spinner /> : invoices.data?.items.length === 0 ? <EmptyState title="No invoices yet" body="Invoices for this client will be listed here." /> : (
@@ -93,7 +93,7 @@ export function ClientMoney({ clientId, archived }: { clientId: string; archived
           </Table>)}
       </Card>
       <Card className="py-6" aria-labelledby="cpay-h">
-        <h2 id="cpay-h" className="px-6 pb-4 text-lg font-semibold">Payments</h2>
+        <h2 id="cpay-h" className="px-6 pb-4 text-[17px] font-semibold">Payments</h2>
         <ErrorNote error={payments.error} />
         {payments.isLoading ? <Spinner /> : payments.data?.items.length === 0 ? <EmptyState title="No payments yet" body="Payments you record from this client will be listed here." /> : (
           <Table minWidth={560}>

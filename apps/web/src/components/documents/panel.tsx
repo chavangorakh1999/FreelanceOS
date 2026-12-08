@@ -36,7 +36,7 @@ export function DocumentsTable({ items, showClient = true }: { items: DocumentSu
           <Td>{d.visibility === 'CLIENT_VISIBLE' ? <Badge tone="info" icon={<Eye size={14} aria-hidden="true" />}>Shared</Badge> : <Badge>Internal</Badge>}</Td>
           <Td>{fmtDate(d.updatedAt)}</Td>
           <Td className="w-12 pr-2">{d.current && <button type="button" aria-label={`Download ${d.title}`} title="Download" onClick={() => void downloadFile(`/documents/${d.id}/download`, d.current!.fileName)}
-            className="flex size-8 items-center justify-center rounded-control text-muted hover:bg-paper-3 hover:text-ink"><Download size={16} aria-hidden="true" /></button>}</Td>
+            className="flex size-8 items-center justify-center rounded-control text-muted hover:bg-sunken hover:text-ink"><Download size={16} aria-hidden="true" /></button>}</Td>
         </RowLink>))}</tbody>
     </Table>
   );
@@ -48,7 +48,7 @@ export function DocumentsPanel({ scope, title = 'Documents', archived = false }:
   const [open, setOpen] = useState(false);
   return (
     <Card className="py-6" aria-labelledby="docs-h">
-      <div className="flex items-center justify-between gap-3 px-6 pb-4"><h2 id="docs-h" className="text-lg font-semibold">{title}</h2>
+      <div className="flex items-center justify-between gap-3 px-6 pb-4"><h2 id="docs-h" className="text-[17px] font-semibold">{title}</h2>
         {!archived && <Button onClick={() => setOpen(true)}><UploadIcon size={16} aria-hidden="true" />Upload</Button>}</div>
       <ErrorNote error={q.error} />
       {q.isLoading ? <Spinner /> : q.data?.length === 0 ? <EmptyState title="No documents yet" body="Upload briefs, contracts, designs and deliverables. They stay private until you share them." /> : <DocumentsTable items={q.data ?? []} showClient={!scope.clientId && !scope.link} />}
@@ -87,7 +87,7 @@ export function UploadDialog({ open, onClose, scope = {} }: { open: boolean; onC
       footer={<><Button onClick={() => { m.reset(); onClose(); }}>Cancel</Button><Button variant="primary" type="submit" form="upload-doc" disabled={!file || m.isPending}>{m.isPending ? 'Uploading…' : share && canShare ? 'Upload and share' : 'Upload'}</Button></>}>
       <form id="upload-doc" className="grid gap-4" onSubmit={(e) => { e.preventDefault(); if (file) m.mutate(); }}>
         <Field label="File" hint="PDF, images, Word, Excel, PowerPoint, text or CSV, up to 20 MB. Files stay private until you share them.">
-          {(id, d) => <input ref={fileRef} id={id} aria-describedby={d} type="file" accept={ACCEPT} required className="block w-full text-sm file:mr-3 file:h-9 file:rounded-control file:border-0 file:bg-paper-3 file:px-3 file:text-sm file:font-medium"
+          {(id, d) => <input ref={fileRef} id={id} aria-describedby={d} type="file" accept={ACCEPT} required className="block w-full text-sm file:mr-3 file:h-9 file:rounded-control file:border-0 file:bg-sunken file:px-3 file:text-sm file:font-medium"
             onChange={(e) => { const x = e.target.files?.[0] ?? null; setFile(x); if (x && !f.title) setF((s) => ({ ...s, title: x.name.replace(/\.[^.]+$/, '') })); }} />}
         </Field>
         <Field label="Title">{(id) => <Input id={id} value={f.title} maxLength={200} onChange={(e) => setF({ ...f, title: e.target.value })} />}</Field>

@@ -29,7 +29,7 @@ export default function PaymentPage() {
       <Crumbs items={[{ label: 'Finance', href: '/finance' }, { label: 'Payments', href: '/finance?tab=payments' }, { label: `Payment ${fmtDate(p.receivedAt)}` }]} />
       <PageHeader title={`Payment of ${fmtMoney(p.amount)}`} subtitle={<>{p.client.name}, received {fmtDate(p.receivedAt)}, {label(p.method)}{p.reference ? `, ${p.reference}` : ''}</>}
         actions={<div className="flex items-center gap-2">{p.reversed ? <Badge>Reversed</Badge> : <Button variant="danger" onClick={() => setReversing(true)}>Reverse payment</Button>}</div>} />
-      {p.reversed && <p className="rounded-control bg-stat px-4 py-3 text-ink-2">Reversed {p.reversedAt && fmtDateTime(p.reversedAt)}: {p.reversalReason}. The record is kept; its allocations no longer count toward any invoice.</p>}
+      {p.reversed && <p className="rounded-[18px] px-4 py-3 text-sm bg-lilac-50 text-lilac-ink">Reversed {p.reversedAt && fmtDateTime(p.reversedAt)}: {p.reversalReason}. The record is kept; its allocations no longer count toward any invoice.</p>}
       <section aria-label="Summary" className="grid grid-cols-[repeat(auto-fit,minmax(210px,1fr))] gap-4">
         <Stat label="Received" value={fmtMoney(p.amount)} />
         <Stat label="Applied to invoices" value={fmtMoney(p.allocated)} note={p.withheld.amountMinor !== '0' ? `+ ${fmtMoney(p.withheld)} TDS withheld` : undefined} tone="good" />
@@ -37,13 +37,13 @@ export default function PaymentPage() {
       </section>
 
       <Card className="py-6" aria-labelledby="al-h">
-        <h2 id="al-h" className="px-6 pb-4 text-lg font-semibold">Applied to</h2>
+        <h2 id="al-h" className="px-6 pb-4 text-[17px] font-semibold">Applied to</h2>
         {p.allocations.length === 0 ? <p className="px-6 text-muted">Not applied to any invoice yet.</p> : (
           <Table minWidth={560}><thead><tr><Th>Invoice</Th><Th>When</Th><Th right>Cash</Th><Th right>TDS withheld</Th></tr></thead>
             <tbody>{p.allocations.map((a) => <RowLink key={a.id} href={`/invoices/${a.invoice.id}`}><Td><Link href={`/invoices/${a.invoice.id}`} className="font-medium hover:text-accent hover:underline">{a.invoice.number}</Link></Td><Td>{fmtDateTime(a.createdAt)}</Td><Td right className={p.reversed ? 'text-muted line-through' : 'font-medium'}>{fmtMoney(a.cash)}</Td><Td right>{a.withholding.amountMinor === '0' ? 'None' : fmtMoney(a.withholding)}</Td></RowLink>)}</tbody></Table>)}
       </Card>
       {!p.reversed && left && <ApplyMore payment={p} onDone={refresh} />}
-      {p.note && <Card className="p-6"><h2 className="mb-2 text-lg font-semibold">Note</h2><p className="whitespace-pre-wrap text-ink-2">{p.note}</p></Card>}
+      {p.note && <Card className="p-6"><h2 className="mb-2 text-[17px] font-semibold">Note</h2><p className="whitespace-pre-wrap text-ink-2">{p.note}</p></Card>}
       <ReverseDialog open={reversing} id={id} onClose={() => setReversing(false)} onDone={refresh} />
     </>
   );
@@ -56,7 +56,7 @@ function ApplyMore({ payment: p, onDone }: { payment: PaymentDetail; onDone: () 
   const open = (invoices.data?.items ?? []).filter((i) => i.currency === p.currency);
   return (
     <Card className="p-6" aria-labelledby="ap-h">
-      <h2 id="ap-h" className="mb-1 text-lg font-semibold">Apply the remaining {fmtMoney(p.unallocated)}</h2>
+      <h2 id="ap-h" className="mb-1 text-[17px] font-semibold">Apply the remaining {fmtMoney(p.unallocated)}</h2>
       <p className="mb-4 text-[13px] text-muted">Choose an open invoice. Cash comes from this payment; TDS withheld settles the invoice but isn’t cash.</p>
       <form className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] items-end gap-3" onSubmit={(e) => { e.preventDefault(); m.mutate(); }}>
         <Field label="Invoice">{(i) => <Select id={i} required value={f.invoiceId} onChange={(e) => setF({ ...f, invoiceId: e.target.value })}><option value="" disabled>Choose…</option>{open.map((x) => <option key={x.id} value={x.id}>{x.number}, {fmtMoney(x.balance.outstanding)} due</option>)}</Select>}</Field>

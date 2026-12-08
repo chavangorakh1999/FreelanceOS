@@ -41,13 +41,13 @@ export default function DocumentPage() {
           {!d.archivedAt && <Button onClick={() => setDialog('version')}><UploadIcon size={16} aria-hidden="true" />New version</Button>}
           {latest && <Button variant="primary" onClick={() => get()}><Download size={16} aria-hidden="true" />Download</Button>}
         </>} />
-      {d.archivedAt && <p className="rounded-control bg-stat px-4 py-3 text-ink-2">Archived {fmtDate(d.archivedAt)}. It is hidden from lists and from the client; history is kept. <button type="button" className="font-medium text-accent hover:underline" onClick={() => archive.mutate(false)}>Restore</button></p>}
+      {d.archivedAt && <p className="rounded-[18px] px-4 py-3 text-sm bg-lilac-50 text-lilac-ink">Archived {fmtDate(d.archivedAt)}. It is hidden from lists and from the client; history is kept. <button type="button" className="font-medium text-accent hover:underline" onClick={() => archive.mutate(false)}>Restore</button></p>}
       <ErrorNote error={dlError ?? share.error ?? archive.error ?? unlink.error} />
 
       <div className="flex flex-wrap items-start gap-6">
         <div className="flex min-w-0 flex-[999_1_540px] flex-col gap-6">
           <Card className="py-6" aria-labelledby="ver-h">
-            <h2 id="ver-h" className="px-6 pb-4 text-lg font-semibold">Versions</h2>
+            <h2 id="ver-h" className="px-6 pb-4 text-[17px] font-semibold">Versions</h2>
             <Table minWidth={620}>
               <thead><tr><Th>Version</Th><Th>File</Th><Th>Uploaded</Th><Th>Fingerprint</Th><Th><span className="sr-only">Download</span></Th></tr></thead>
               <tbody>{d.versions.map((v) => (
@@ -56,14 +56,14 @@ export default function DocumentPage() {
                   <Td><div className="max-w-64 truncate">{v.fileName}</div><div className="text-[13px] text-muted">{fmtBytes(v.sizeBytes)}{v.note ? `, ${v.note}` : ''}</div></Td>
                   <Td>{fmtDateTime(v.createdAt)}</Td>
                   <Td><code title={`SHA-256 ${v.sha256}`} className="fig text-[12px] text-muted">{v.sha256.slice(0, 12)}…</code></Td>
-                  <Td className="w-12 pr-2"><button type="button" aria-label={`Download version ${v.versionNumber}`} title="Download" onClick={() => get(v.versionNumber)} className="flex size-8 items-center justify-center rounded-control text-muted hover:bg-paper-3 hover:text-ink"><Download size={16} aria-hidden="true" /></button></Td>
+                  <Td className="w-12 pr-2"><button type="button" aria-label={`Download version ${v.versionNumber}`} title="Download" onClick={() => get(v.versionNumber)} className="flex size-8 items-center justify-center rounded-control text-muted hover:bg-sunken hover:text-ink"><Download size={16} aria-hidden="true" /></button></Td>
                 </tr>))}</tbody>
             </Table>
             <p className="px-6 pt-4 text-[13px] text-muted">Versions are never overwritten. The fingerprint lets anyone check a downloaded file is exactly the one recorded here.</p>
           </Card>
 
           <Card className="p-6" aria-labelledby="acc-h">
-            <h2 id="acc-h" className="mb-3 text-lg font-semibold">Access history</h2>
+            <h2 id="acc-h" className="mb-3 text-[17px] font-semibold">Access history</h2>
             {d.access.length === 0 ? <p className="text-muted">Nobody has downloaded this yet.</p> : (
               <ul className="flex flex-col divide-y divide-line">{d.access.map((x) => (
                 <li key={x.id} className="flex flex-wrap items-baseline justify-between gap-2 py-2.5"><span><span className="font-medium">{x.who}</span> <span className="text-muted">{x.kind === 'CLIENT' ? '(client)' : '(team)'} downloaded v{x.versionNumber}</span></span><span className="text-[13px] text-muted">{fmtDateTime(x.at)}</span></li>
@@ -74,7 +74,7 @@ export default function DocumentPage() {
 
         <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-6">
           <Card className="p-6" aria-labelledby="sh-h">
-            <h2 id="sh-h" className="mb-1 text-lg font-semibold">Client access</h2>
+            <h2 id="sh-h" className="mb-1 text-[17px] font-semibold">Client access</h2>
             <p className="mb-4 text-[13px] text-muted">{shared ? `Shared ${d.sharedAt ? fmtDate(d.sharedAt) : ''}. People at ${d.client?.name} with portal access can download the current version${d.links.some((l) => l.type === 'project') ? ' if they can see a linked project' : ''}.` : d.client ? `Private. ${d.client.name} cannot see it.` : 'Private. Choose a client before it can be shared.'}</p>
             <div className="flex flex-wrap items-center gap-2">
               {shared ? <Badge tone="info" icon={<Eye size={14} aria-hidden="true" />}>Shared with client</Badge> : <Badge>Internal only</Badge>}
@@ -83,19 +83,19 @@ export default function DocumentPage() {
           </Card>
 
           <Card className="p-6" aria-labelledby="ln-h">
-            <div className="mb-3 flex items-center justify-between gap-3"><h2 id="ln-h" className="text-lg font-semibold">Linked to</h2>
+            <div className="mb-3 flex items-center justify-between gap-3"><h2 id="ln-h" className="text-[17px] font-semibold">Linked to</h2>
               {!d.archivedAt && <Button variant="ghost" className="h-8 px-2 text-[13px]" onClick={() => setDialog('link')}><Link2 size={14} aria-hidden="true" />Add link</Button>}</div>
             {d.links.length === 0 ? <p className="text-muted">Not linked to any record. Link it to a project, proposal or invoice to find it there.</p> : (
               <ul className="flex flex-col">{d.links.map((l) => (
                 <li key={l.id} className="flex items-center gap-2 border-b border-line py-2 last:border-b-0">
                   <Link href={l.href} className="min-w-0 flex-1 hover:underline"><span className="block text-[12px] text-muted">{LINK_LABEL[l.type]}</span><span className="block truncate font-medium">{l.label}</span></Link>
-                  {!d.archivedAt && <button type="button" aria-label={`Remove link to ${l.label}`} onClick={() => unlink.mutate(l.id)} className="flex size-8 items-center justify-center rounded-control text-muted hover:bg-paper-3 hover:text-ink"><X size={16} aria-hidden="true" /></button>}
+                  {!d.archivedAt && <button type="button" aria-label={`Remove link to ${l.label}`} onClick={() => unlink.mutate(l.id)} className="flex size-8 items-center justify-center rounded-control text-muted hover:bg-sunken hover:text-ink"><X size={16} aria-hidden="true" /></button>}
                 </li>))}</ul>
             )}
           </Card>
 
           <Card className="p-6" aria-labelledby="det-h">
-            <div className="mb-3 flex items-center justify-between gap-3"><h2 id="det-h" className="text-lg font-semibold">Details</h2>
+            <div className="mb-3 flex items-center justify-between gap-3"><h2 id="det-h" className="text-[17px] font-semibold">Details</h2>
               {!d.archivedAt && <Button variant="ghost" className="h-8 px-2 text-[13px]" onClick={() => setDialog('edit')}>Edit</Button>}</div>
             <dl className="grid grid-cols-[100px_minmax(0,1fr)] gap-y-2.5">
               <dt className="text-muted">Client</dt><dd>{d.client ? <Link href={`/clients/${d.client.id}`} className="text-accent hover:underline">{d.client.name}</Link> : 'None'}</dd>
@@ -133,7 +133,7 @@ function VersionDialog({ open, id, onClose, onDone }: { open: boolean; id: strin
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" type="submit" form="new-version" disabled={!file || m.isPending}>{m.isPending ? 'Uploading…' : 'Add version'}</Button></>}>
       <form id="new-version" className="grid gap-4" onSubmit={(e) => { e.preventDefault(); if (file) m.mutate(); }}>
         <p className="text-ink-2">Earlier versions are kept and stay downloadable.</p>
-        <Field label="File">{(fid) => <input ref={ref} id={fid} type="file" accept={ACCEPT} required className="block w-full text-sm file:mr-3 file:h-9 file:rounded-control file:border-0 file:bg-paper-3 file:px-3 file:text-sm file:font-medium" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />}</Field>
+        <Field label="File">{(fid) => <input ref={ref} id={fid} type="file" accept={ACCEPT} required className="block w-full text-sm file:mr-3 file:h-9 file:rounded-control file:border-0 file:bg-sunken file:px-3 file:text-sm file:font-medium" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />}</Field>
         <Field label="What changed (optional)">{(fid) => <Input id={fid} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />}</Field>
         <ErrorNote error={m.error} />
       </form>

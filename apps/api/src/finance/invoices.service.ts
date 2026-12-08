@@ -92,6 +92,7 @@ export class InvoicesService {
       include: {
         client: { select: { id: true, name: true } }, project: { select: { id: true, name: true, number: true } }, milestone: { select: { id: true, name: true } },
         changeRequest: { select: { id: true, number: true, title: true } },
+        paymentTerm: { select: { label: true, percentageBps: true, version: { select: { proposal: { select: { id: true, number: true } } } } } },
         lines: { orderBy: { position: 'asc' } },
         allocations: { orderBy: { createdAt: 'asc' }, include: { payment: { select: { id: true, receivedAt: true, method: true, reference: true, amountMinor: true, currency: true, reversedAt: true } } } },
         creditNotes: { orderBy: { createdAt: 'asc' } },
@@ -99,10 +100,11 @@ export class InvoicesService {
     });
     if (!inv) throw notFound('Invoice');
     const s = await settlements(this.prisma, a.workspaceId, [id]);
-    const { lines, allocations, creditNotes, ...rest } = inv;
+    const { lines, allocations, creditNotes, paymentTerm: _pt, ...rest } = inv;
     const c = inv.currency;
     return {
       ...this.header(rest), client: inv.client, project: inv.project, milestone: inv.milestone, changeRequest: inv.changeRequest,
+      scheduledFrom: inv.paymentTerm ? { proposal: inv.paymentTerm.version.proposal, label: inv.paymentTerm.label, share: inv.paymentTerm.percentageBps != null ? `${inv.paymentTerm.percentageBps / 100}%` : null } : null,
       supplier: { name: inv.supplierName, taxId: inv.supplierTaxId, address: inv.supplierAddress }, billTo: { name: inv.billToName, taxId: inv.billToTaxId, address: inv.billToAddress },
       notes: inv.notes, paymentTermsDays: inv.paymentTermsDays, voidReason: inv.voidReason, voidedAt: inv.voidedAt, visibility: inv.visibility, sharedAt: inv.sharedAt, issuedAt: inv.issuedAt,
       totals: { subtotal: moneyToJson(money(inv.subtotalMinor, c)), discount: moneyToJson(money(inv.discountMinor, c)), tax: moneyToJson(money(inv.taxMinor, c)), total: moneyToJson(money(inv.totalMinor, c)) },
@@ -151,6 +153,23 @@ export class InvoicesService {
       await this.audit.record(tx, { workspaceId: a.workspaceId, actorId: a.userId, action: 'invoice.draft_created', targetType: 'invoice', targetId: inv.id, ip: a.ip, metadata: { clientId: client.id, projectId: dto.projectId ?? null } });
       return inv;
     }).then((inv) => this.get(a, inv.id)); // always return the presented form; raw rows carry BigInt columns
+  }
+
+  /**
+   * A draft created by the system inside someone else's transaction (the billing schedule): no client or project checks
+   * beyond what the caller already did, the creator given explicitly (a portal decision has no staff user).
+   */
+  async draftIn(tx: Tx, input: { workspaceId: string; createdById: string; clientId: string; projectId: string | null; currency: string; paymentTermsDays?: number | null; notes: string; paymentTermId?: string; changeRequestId?: string; lines: { description: string; quantity: string; unitLabel?: string; unitRate: string; taxBps?: number }[] }) {
+    const settings = await tx.workspaceSettings.findUnique({ where: { workspaceId: input.workspaceId } });
+    const lines = this.price(input.currency, input.lines);
+    return tx.invoice.create({
+      data: {
+        workspaceId: input.workspaceId, clientId: input.clientId, projectId: input.projectId, changeRequestId: input.changeRequestId, paymentTermId: input.paymentTermId,
+        currency: input.currency, paymentTermsDays: input.paymentTermsDays ?? settings?.defaultPaymentTermsDays ?? 30, notes: input.notes, createdById: input.createdById, ...lines.totals,
+        lines: { create: lines.rows.map((r) => ({ workspaceId: input.workspaceId, ...r })) },
+      },
+      select: { id: true },
+    });
   }
 
   save(a: AuthContext, id: string, dto: SaveInvoiceDto) {

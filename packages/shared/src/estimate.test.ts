@@ -77,6 +77,28 @@ describe('estimates', () => {
     expect(lines.at(-1)!.description).toBe('Contingency for unknowns');
   });
 
+  it('prices fixed deliverables and milestone phases that add up to the same total', () => {
+    const input = base({ ...ESTIMATE_DEFAULTS, rate: '45', lines: [{ itemId: 'discovery', qty: 1, hoursEach: 10 }, { itemId: 'site-base', qty: 1, hoursEach: 40 }, { itemId: 'payments', qty: 1, hoursEach: 40 }, { itemId: 'deploy-web', qty: 1, hoursEach: 7 }], discount: { kind: 'percent', bps: 1000 }, taxBps: 1800 });
+    const r = calculateEstimate(input);
+    const total = (ls: ReturnType<typeof estimateToProposalLines>) => calculateInvoice('USD', ls.map((l) => ({ ...l, unitRate: parseMoney(l.unitRate, 'USD') })));
+    const hourly = estimateToProposalLines(input, r, 'HOURLY');
+    const fixed = estimateToProposalLines(input, r, 'FIXED');
+    const phases = estimateToProposalLines(input, r, 'MILESTONE');
+    expect(hourly.every((l) => l.unitLabel === 'hours')).toBe(true);
+    // One fixed price per deliverable, overheads folded in; no hours shown.
+    expect(fixed).toHaveLength(4);
+    expect(fixed.every((l) => l.quantity === '1' && l.unitLabel === 'item')).toBe(true);
+    expect(fixed.some((l) => /Testing|Contingency/.test(l.description))).toBe(false);
+    // One line per delivery phase, the same phases the milestone payments follow.
+    expect(phases.map((l) => l.description.split(':')[0])).toEqual(['Planning and design', 'Website', 'Accounts and payments and launch']);
+    expect(phases).toHaveLength(estimatePhases(r).length);
+    expect(phases.every((l) => l.unitLabel === 'phase')).toBe(true);
+    for (const ls of [fixed, phases]) {
+      expect(total(ls).subtotal.amountMinor).toBe(total(hourly).subtotal.amountMinor);
+      expect(total(ls).total.amountMinor).toBe(r.total.amountMinor);
+    }
+  });
+
   it('every catalogue item is ordered, sourced, and its sources exist', () => {
     for (const i of ESTIMATE_CATALOG) {
       expect(i.low).toBeLessThanOrEqual(i.likely);

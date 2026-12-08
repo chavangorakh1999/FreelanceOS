@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { FontLoader } from '@/components/font-loader';
+import { THEME_BOOT } from '@/components/theme-toggle';
 import { Providers } from './providers';
 import './globals.css';
 
@@ -8,7 +8,8 @@ export const metadata: Metadata = { title: { default: 'FreelanceOS', template: '
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body suppressHydrationWarning><FontLoader /><Providers>{children}</Providers></body>
+      <head><script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} /></head>
+      <body suppressHydrationWarning><Providers>{children}</Providers></body>
     </html>
   );
 }

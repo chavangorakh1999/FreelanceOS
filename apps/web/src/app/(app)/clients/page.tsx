@@ -7,7 +7,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import { Crumbs } from '@/components/crumbs';
 import { LeadsTabs } from '@/components/leads-tabs';
-import { Badge, Button, Card, Dialog, EmptyState, ErrorNote, Field, Input, PageHeader, Select, Spinner, Table, Td, Th, RowLink, QuickLookButton } from '@/components/ui';
+import { Badge, Button, Card, Dialog, EmptyState, ErrorNote, Field, Input, PageHeader, Select, Spinner, Table, Td, Th, RowLink, QuickLookButton, Toolbar, FilterSelect, SearchPill } from '@/components/ui';
 import { api, ApiError, Client, Paged } from '@/lib/api';
 
 export default function ClientsPage() {
@@ -48,19 +48,11 @@ function ClientsView() {
       <LeadsTabs />
 
       <Card className="py-6" aria-label="Client directory">
-        <div className="flex flex-wrap items-end gap-3 px-7 pb-5">
-          <div className="min-w-[220px] flex-1">
-            <Field label="Search">{(id) => <Input id={id} type="search" placeholder="Name, contact or email" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />}</Field>
-          </div>
-          <div className="w-40"><Field label="Type">{(id) => (
-            <Select id={id} value={type} onChange={(e) => { setType(e.target.value); setPage(1); }}>
+        <Toolbar><SearchPill label="Search" placeholder="Name, contact or email" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} /><FilterSelect label="Type" value={type} onChange={(e) => { setType(e.target.value); setPage(1); }}>
               <option value="">All types</option><option value="COMPANY">Company</option><option value="INDIVIDUAL">Individual</option>
-            </Select>)}</Field></div>
-          <div className="w-40"><Field label="Status">{(id) => (
-            <Select id={id} value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
+            </FilterSelect><FilterSelect label="Status" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
               <option value="">Current</option><option value="ACTIVE">Active</option><option value="INACTIVE">Inactive</option><option value="ARCHIVED">Archived</option>
-            </Select>)}</Field></div>
-        </div>
+            </FilterSelect></Toolbar>
 
         <ErrorNote error={list.error} />
         {list.isLoading ? <Spinner /> : list.data && list.data.items.length === 0 ? (

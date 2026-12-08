@@ -47,7 +47,7 @@ export function BusinessProfileCard() {
   const err = save.error instanceof ApiError && save.error.code === 'VALIDATION_FAILED' ? new Error((save.error.details as string[]).join('. ')) : save.error;
   return (
     <Card className="p-6" aria-labelledby="bp-h">
-      <div className="mb-1 flex flex-wrap items-center justify-between gap-2"><h2 id="bp-h" className="text-lg font-semibold">Business profile</h2>
+      <div className="mb-1 flex flex-wrap items-center justify-between gap-2"><h2 id="bp-h" className="text-[17px] font-semibold">Business profile</h2>
         {q.data?.complete ? <Badge tone="success">Ready for invoices</Badge> : <Badge tone="warn">Incomplete</Badge>}</div>
       <p className="mb-5 text-[13px] text-muted">Printed on your invoices and proposals. Clients need your address, tax ID and how to pay you.</p>
       <LogoField version={q.data?.logo?.version ?? null} />

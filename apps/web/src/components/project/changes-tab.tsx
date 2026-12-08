@@ -14,9 +14,9 @@ export function ChangesTab({ projectId, closed, hasBaseline, onChanged }: { proj
   const [raising, setRaising] = useState(false);
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between"><h2 className="text-lg font-semibold">Change requests</h2>
+      <div className="flex items-center justify-between"><h2 className="text-[17px] font-semibold">Change requests</h2>
         {!closed && <Button variant="primary" onClick={() => setRaising(true)} disabled={!hasBaseline}>Raise change request</Button>}</div>
-      {!hasBaseline && <p className="rounded-control bg-stat px-4 py-3 text-ink-2">A change request changes <em>approved</em> scope. Get the scope approved first.</p>}
+      {!hasBaseline && <p className="rounded-[18px] px-4 py-3 text-sm bg-lilac-50 text-lilac-ink">A change request changes <em>approved</em> scope. Get the scope approved first.</p>}
       <ErrorNote error={list.error} />
       {list.isLoading ? <Spinner /> : list.data?.length === 0 ? <Card><EmptyState title="No change requests" body="When the client (or you) wants to change approved scope, raise a request. You assess the impact, both sides decide, and the scope only changes if it is approved." /></Card> : (
         <Card className="py-6"><Table minWidth={720}>
