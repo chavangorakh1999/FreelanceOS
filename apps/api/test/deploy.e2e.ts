@@ -15,6 +15,13 @@ describe('production configuration', () => {
     expect(loadEnv({ ...BASE, NODE_ENV: 'production', SECRETS_KEY: 'k', WEB_ORIGIN: 'https://app.example.com' }).nodeEnv).toBe('production');
   });
   it('needs a bucket for S3 storage and reads the proxy and cookie settings', () => {
+    // Email links on screen: by default only outside production; a deployed dev server opts in; never with a mailer.
+    const prod = { ...BASE, NODE_ENV: 'production', SECRETS_KEY: 'k', WEB_ORIGIN: 'https://app.example.com' };
+    expect(loadEnv({ ...BASE, NODE_ENV: 'development' }).devEmailLinks).toBe(true);
+    expect(loadEnv(prod).devEmailLinks).toBe(false);
+    expect(loadEnv({ ...prod, DEV_EMAIL_LINKS: 'on' }).devEmailLinks).toBe(true);
+    expect(loadEnv({ ...BASE, EMAIL_PROVIDER: 'smtp', SMTP_URL: 'smtp://x' }).devEmailLinks).toBe(false);
+    expect(() => loadEnv({ ...prod, EMAIL_PROVIDER: 'smtp', SMTP_URL: 'smtp://x', DEV_EMAIL_LINKS: 'on' })).toThrow(/DEV_EMAIL_LINKS/);
     expect(() => loadEnv({ ...BASE, STORAGE_DRIVER: 's3' })).toThrow(/S3_BUCKET/);
     const e = loadEnv({ ...BASE, STORAGE_DRIVER: 's3', S3_BUCKET: 'files', S3_ENDPOINT: 'https://acct.r2.cloudflarestorage.com', TRUST_PROXY: '2', COOKIE_PATH_PREFIX: '/api/' });
     expect(e).toMatchObject({ storageDriver: 's3', s3: { bucket: 'files', region: 'auto' }, trustProxy: 2, cookiePathPrefix: '/api' });

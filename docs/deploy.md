@@ -66,6 +66,11 @@ Prices are rough monthly figures for a single freelancer or small studio. Check 
    COOKIE_PATH_PREFIX=/api     # only with the /api proxy
    ```
 
+   **A dev or staging server without email.** Leave `EMAIL_PROVIDER` unset (emails are only logged) and set
+   `DEV_EMAIL_LINKS=on`: "Forgot password" then goes straight to choosing a new password, and portal invitations show
+   their link to copy. Anyone who knows an address can then reset its password, so use it only on a private server,
+   never with real clients. It is refused when `EMAIL_PROVIDER=smtp`, and the API logs a warning at start.
+
    Changing a proposal's or estimate's currency offers to convert its prices at today's rate, which the API fetches
    from `open.er-api.com` (no key; cached for six hours). Allow outbound HTTPS to it, or set `FX_API_URL` to another
    provider with the same response shape. If no rate can be fetched, people type the rate themselves.
