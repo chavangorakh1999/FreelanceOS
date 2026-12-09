@@ -71,6 +71,18 @@ Prices are rough monthly figures for a single freelancer or small studio. Check 
    their link to copy. Anyone who knows an address can then reset its password, so use it only on a private server,
    never with real clients. It is refused when `EMAIL_PROVIDER=smtp`, and the API logs a warning at start.
 
+   **Meetings (optional).** To transcribe recorded or uploaded calls, set `ELEVENLABS_API_KEY` (ElevenLabs Scribe, with
+   speaker separation; `ELEVENLABS_STT_MODEL` defaults to `scribe_v3`). To have AI draft a requirements document and a
+   pricing breakdown from a transcript, set `ANTHROPIC_API_KEY` (`AI_MODEL` defaults to `claude-opus-5-5`). Allow
+   outbound HTTPS to `api.elevenlabs.io` and `api.anthropic.com`. Without them, meetings still work by pasting a
+   transcript, and drafting is switched off. Recordings are stored with your other files, up to `MAX_MEETING_MB`
+   (default 200) each; a one-hour browser recording is about 20 MB. When a recording includes a call's tab audio, your
+   microphone and the call are kept on separate channels and sent with ElevenLabs' multichannel option, so your voice
+   is never confused with the client's. ElevenLabs bills each channel for the full length, so those recordings cost
+   about twice as much to transcribe. Telling the app how many people spoke is passed on to help diarisation. The transcript and the recording go to those two
+   providers, so tell clients, and the recorder asks for everyone's consent before it starts. Long uploads need the
+   shared-domain setup in step 5 rather than the Vercel proxy.
+
    Changing a proposal's or estimate's currency offers to convert its prices at today's rate, which the API fetches
    from `open.er-api.com` (no key; cached for six hours). Allow outbound HTTPS to it, or set `FX_API_URL` to another
    provider with the same response shape. If no rate can be fetched, people type the rate themselves.

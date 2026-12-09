@@ -50,6 +50,7 @@ model User {
 
 model Workspace {
   id                  String    @id @default(uuid()) @db.Uuid
+  meetings            Meeting[]
   name                String
   legalName           String?
   email               String?
@@ -200,6 +201,7 @@ enum ClientStatus {
 
 model Client {
   id            String       @id @default(uuid()) @db.Uuid
+  meetings      Meeting[]
   documents     Document[]
   workspaceId   String       @db.Uuid
   type          ClientType
@@ -336,6 +338,7 @@ model PipelineStage {
 
 model Engagement {
   id                  String         @id @default(uuid()) @db.Uuid
+  meetings            Meeting[]
   documentLinks       DocumentLink[]
   workspaceId         String         @db.Uuid
   clientId            String         @db.Uuid
@@ -870,6 +873,7 @@ enum Visibility {
 /// The delivery container. Created by an explicit action — an engagement never becomes a project by itself.
 model Project {
   id                 String         @id @default(uuid()) @db.Uuid
+  meetings           Meeting[]
   documentLinks      DocumentLink[]
   workspaceId        String         @db.Uuid
   clientId           String         @db.Uuid
@@ -1926,4 +1930,94 @@ model Expense {
   @@index([workspaceId, projectId, date])
   @@index([invoiceId])
   @@map("expenses")
+}
+
+enum MeetingSource {
+  RECORDED
+  UPLOADED
+  PASTED
+}
+
+enum MeetingStatus {
+  TRANSCRIBING
+  READY
+  FAILED
+}
+
+/// A client call, recorded in the browser, uploaded or pasted as a transcript. The transcript feeds AI drafts
+/// (requirements, proposal breakdown) that a person reviews before anything reaches a client.
+model Meeting {
+  id           String        @id @default(uuid()) @db.Uuid
+  workspaceId  String        @db.Uuid
+  clientId     String?       @db.Uuid
+  projectId    String?       @db.Uuid
+  engagementId String?       @db.Uuid
+  createdById  String        @db.Uuid
+  title        String
+  occurredAt   DateTime      @db.Timestamptz
+  source       MeetingSource
+  status       MeetingStatus
+  durationSec  Int?
+  language     String?
+  /// Private storage key of the recording; null when pasted or once the recording is deleted.
+  audioKey     String?       @unique
+  audioMime    String?
+  audioBytes   Int?
+  transcript   String?
+  /// [{ speaker, start, end, text }] in seconds; null for a pasted transcript.
+  segments     Json?
+  /// { "speaker_0": "Priya" }: names given to diarized speakers.
+  speakerNames Json          @default("{}")
+  /// How many people the user said spoke (helps diarization); null when not given.
+  speakerCount Int?
+  /// The recording holds the user's microphone and the call on separate channels (0 and 1).
+  splitChannels Boolean @default(false)
+  error        String?
+  createdAt    DateTime      @default(now()) @db.Timestamptz
+  updatedAt    DateTime      @updatedAt @db.Timestamptz
+
+  workspace  Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  client     Client?       @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  project    Project?      @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  engagement Engagement?   @relation(fields: [engagementId], references: [id], onDelete: Restrict)
+  notes      MeetingNote[]
+
+  @@index([workspaceId, occurredAt])
+  @@index([workspaceId, clientId])
+  @@index([workspaceId, projectId])
+  @@map("meetings")
+}
+
+enum MeetingNoteKind {
+  REQUIREMENTS
+  PROPOSAL_BREAKDOWN
+}
+
+enum MeetingNoteStatus {
+  GENERATING
+  READY
+  FAILED
+}
+
+/// An AI draft from a meeting's transcript. One per kind; drafting again replaces it. Edits are saved over the draft.
+model MeetingNote {
+  id           String            @id @default(uuid()) @db.Uuid
+  workspaceId  String            @db.Uuid
+  meetingId    String            @db.Uuid
+  kind         MeetingNoteKind
+  status       MeetingNoteStatus
+  content      Json?
+  model        String?
+  inputTokens  Int?
+  outputTokens Int?
+  edited       Boolean           @default(false)
+  error        String?
+  createdById  String            @db.Uuid
+  createdAt    DateTime          @default(now()) @db.Timestamptz
+  updatedAt    DateTime          @updatedAt @db.Timestamptz
+
+  meeting Meeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+
+  @@unique([meetingId, kind])
+  @@map("meeting_notes")
 }

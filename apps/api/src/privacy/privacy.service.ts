@@ -11,7 +11,7 @@ type Delegate = { findMany: (args: object) => Promise<Row[]> };
 const models = Prisma.dmmf.datamodel.models;
 /** Security material is never exported, whoever asks: credentials, token hashes, sessions, storage locations. */
 const SKIP_MODELS = new Set(['UserSession', 'PortalSession', 'Workspace', 'User', 'PortalUser', 'NumberSequence', 'Currency']);
-const SECRET_FIELD = /hash$|^storageKey$/i;
+const SECRET_FIELD = /hash$|^storageKey$|^audioKey$/i;
 const lc = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 const hasField = (m: (typeof models)[number], f: string) => m.fields.some((x) => x.name === f && x.kind === 'scalar');
 const omitOf = (m: (typeof models)[number]) => Object.fromEntries(m.fields.filter((f) => f.kind === 'scalar' && SECRET_FIELD.test(f.name)).map((f) => [f.name, true]));

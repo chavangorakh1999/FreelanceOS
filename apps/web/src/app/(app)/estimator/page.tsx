@@ -1,5 +1,6 @@
 'use client';
 
+import { ESTIMATOR_STORE, StoredLine } from '@/lib/estimator-store';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ExternalLink, Minus, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -17,10 +18,10 @@ import { fmtMoney } from '@/lib/format';
 const CURRENCIES = ['USD', 'INR', 'EUR', 'GBP', 'AED', 'AUD', 'CAD', 'SGD', 'JPY', 'KWD'];
 const GROUPS: EstimateGroup[] = ['Planning and design', 'Website', 'Accounts and payments', 'Web app', 'E-commerce', 'Mobile app', 'AI services', 'Launch'];
 const BASES: [HourBasis, string, string][] = [['low', 'Lean', 'Lowest researched hours'], ['expected', 'Expected', 'Weighted average (low + 4 × likely + high) ÷ 6'], ['high', 'Safe', 'Highest researched hours']];
-const STORE = 'fos.estimator.v1';
+const STORE = ESTIMATOR_STORE;
 const fm = (m: Money) => fmtMoney({ amountMinor: m.amountMinor.toString(), currency: m.currency });
 
-type Line = { key: string; itemId?: string; name?: string; qty: number; hours?: string };
+type Line = StoredLine;
 type DiscountKind = EstimateDiscount['kind'];
 type PlanKind = PaymentPlan['kind'];
 interface State {
@@ -63,7 +64,7 @@ export default function EstimatorPage() {
     return {
       currency: s.currency, rate: s.rate.trim(), basis: s.basis, mobile: s.mobile, discount, taxBps: pctToBps(s.tax),
       qaBps: pctToBps(s.qa), pmBps: pctToBps(s.pm), contingencyBps: pctToBps(s.contingency),
-      lines: s.lines.map((l) => ({ itemId: l.itemId, name: l.name, qty: l.qty, hoursEach: l.hours !== undefined && l.hours.trim() !== '' && Number(l.hours) >= 0 ? Number(l.hours) : undefined })),
+      lines: s.lines.map((l) => ({ itemId: l.itemId, name: l.name, group: l.group, qty: l.qty, hoursEach: l.hours !== undefined && l.hours.trim() !== '' && Number(l.hours) >= 0 ? Number(l.hours) : undefined })),
     };
   }, [s]);
   const r = useMemo(() => { try { return input ? calculateEstimate(input) : null; } catch { return null; } }, [input]);

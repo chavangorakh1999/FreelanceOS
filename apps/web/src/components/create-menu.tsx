@@ -1,6 +1,6 @@
 'use client';
 
-import { Banknote, ChevronDown, Clock, FolderPlus, Funnel, Plus, Receipt, UserPlus, Wallet, type LucideIcon } from 'lucide-react';
+import { Banknote, ChevronDown, Clock, FolderPlus, Funnel, Plus, Receipt, UserPlus, Wallet, type LucideIcon, Mic } from 'lucide-react';
 import { LogTimeDialog } from './log-time-dialog';
 import { ExpenseDialog } from './expenses/expense-dialog';
 import Link from 'next/link';
@@ -14,6 +14,7 @@ import { btnPrimary } from './ui';
 const ITEMS: { label: string; hint: string; href?: string; icon: LucideIcon }[] = [
   { label: 'Lead', hint: 'A possible piece of work', href: '/engagements?new=1', icon: Funnel },
   { label: 'Project', hint: 'Proposal, agreement, delivery and billing in one place', href: '/projects?new=1', icon: FolderPlus },
+  { label: 'Meeting notes', hint: 'Record or paste a call; AI drafts requirements', href: '/meetings?new=1', icon: Mic },
   { label: 'Log time', hint: 'Hours on a project, or start the timer', icon: Clock },
   { label: 'Invoice', hint: 'Bill a client', href: '/finance?tab=invoices&new=1', icon: Receipt },
   { label: 'Record payment', hint: 'Money that arrived', href: '/finance?pay=1', icon: Banknote },

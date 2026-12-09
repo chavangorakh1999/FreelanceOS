@@ -82,6 +82,27 @@ export async function upload<T = unknown>(path: string, form: FormData, retried 
   return data as T;
 }
 
+/** Like upload(), reporting progress (0 to 1) for large files such as meeting recordings. */
+export function uploadWithProgress<T = unknown>(path: string, form: FormData, onProgress: (share: number) => void, retried = false): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${API_URL}${path}`);
+    xhr.withCredentials = true;
+    if (accessToken) xhr.setRequestHeader('Authorization', `Bearer ${accessToken}`);
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+    xhr.onerror = () => reject(new ApiError(0, 'NETWORK', 'The upload was interrupted. Check your connection and try again.'));
+    xhr.onload = async () => {
+      if (xhr.status === 401 && !retried && (await refreshSession())) { uploadWithProgress<T>(path, form, onProgress, true).then(resolve, reject); return; }
+      let data: unknown = null;
+      try { data = JSON.parse(xhr.responseText); } catch { /* not JSON */ }
+      if (xhr.status >= 200 && xhr.status < 300) { resolve(data as T); return; }
+      const e = (data as { error?: { code: string; message: string; details?: unknown } } | null)?.error;
+      reject(new ApiError(xhr.status, e?.code ?? 'HTTP_ERROR', e?.message ?? (xhr.status === 413 ? 'That file is too large' : 'Upload failed'), e?.details));
+    };
+    xhr.send(form);
+  });
+}
+
 // ───────── shared response types ─────────
 
 export interface MoneyJson { amountMinor: string; currency: string; decimal: string }
@@ -340,4 +361,22 @@ export interface ExpensePage extends Paged<Expense> { totals: MoneyJson[] }
 export interface ProjectProfit {
   minutes: number;
   currencies: { currency: string; invoiced: MoneyJson; received: MoneyJson; expenses: MoneyJson; profit: MoneyJson; unbilledExpenses: MoneyJson; perHour: MoneyJson | null }[];
+}
+
+// ───────── meetings ─────────
+
+export interface MeetingCapabilities { transcription: boolean; ai: boolean; maxUploadMb: number }
+export type MeetingStatus = 'TRANSCRIBING' | 'READY' | 'FAILED';
+export type MeetingDraftKind = 'REQUIREMENTS' | 'PROPOSAL_BREAKDOWN';
+export interface MeetingSummary {
+  id: string; title: string; occurredAt: string; source: 'RECORDED' | 'UPLOADED' | 'PASTED'; status: MeetingStatus; error: string | null;
+  durationSec: number | null; hasAudio: boolean; createdAt: string;
+  client: { id: string; name: string } | null; project: { id: string; name: string } | null; engagement: { id: string; title: string } | null;
+  drafts: { kind: MeetingDraftKind; status: 'GENERATING' | 'READY' | 'FAILED' }[];
+}
+export interface MeetingSegment { speaker: string; start: number; end: number; text: string }
+export interface MeetingNote { kind: MeetingDraftKind; status: 'GENERATING' | 'READY' | 'FAILED'; content: unknown; edited: boolean; model: string | null; error: string | null; updatedAt: string }
+export interface MeetingDetail extends MeetingSummary {
+  transcript: string | null; segments: MeetingSegment[] | null; speakerNames: Record<string, string>; language: string | null;
+  audio: { mime: string | null; bytes: number | null } | null; notes: MeetingNote[];
 }

@@ -33,6 +33,7 @@ import { ProposalsModule } from './proposals/proposals.module';
 import { SequencesModule } from './sequences/sequences.module';
 import { TemplatesModule } from './templates/templates.module';
 import { FxModule } from './fx/fx.module';
+import { MeetingsModule } from './meetings/meetings.controller';
 
 @Module({
   imports: [
@@ -53,6 +54,7 @@ import { FxModule } from './fx/fx.module';
     TemplatesModule,
     DocumentsModule,
     ProposalsModule,
+    MeetingsModule,
     AgreementsModule,
     ProjectsModule,
     ScopeModule,
