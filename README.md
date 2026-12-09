@@ -22,6 +22,9 @@ pnpm --filter @freelanceos/shared build      # the API consumes the compiled sha
 pnpm db:migrate                              # apply migrations, generate the Prisma client
 ```
 
+Optional: to try Meetings, set `ELEVENLABS_API_KEY` (transcription) and `ANTHROPIC_API_KEY` (AI drafts) in `apps/api/.env`.
+Without them the rest of the app works, and Meetings accepts a pasted transcript but cannot transcribe or draft.
+
 Run the two apps in separate terminals:
 
 ```bash
@@ -33,22 +36,30 @@ pnpm dev:web    # http://localhost:3000  → first visit shows workspace setup
 
 ```bash
 pnpm build && pnpm typecheck && pnpm test
+ops/e2e/run.sh            # browser end-to-end checks over the built apps (see the script for its variables)
 ```
 
 API tests are integration tests against a real PostgreSQL (migrations included). Point them at a throwaway
-database with `TEST_DATABASE_URL`; tests wipe it between cases.
+database with `TEST_DATABASE_URL`; tests wipe it between cases. ElevenLabs and Anthropic are replaced by a local fake
+in tests, so no keys or network are needed.
+
+**CI is switched off.** The workflow is still in `.github/workflows/ci.yml` (build, typecheck, tests, dependency audit,
+end-to-end), but it is disabled in GitHub Actions, so nothing runs on push or pull request. Run the checks above before
+merging. To turn it back on: Actions → CI → *Enable workflow*, or
+`gh api -X PUT repos/<owner>/<repo>/actions/workflows/ci.yml/enable`.
 
 ## Status against the PRD roadmap
 
 | Phase | Scope | State |
 |---|---|---|
-| 0 Foundation | monorepo, auth + workspace, migrations, audit foundation, design system + responsive shell, CI | **done** (password reset needs email — pending) |
+| 0 Foundation | monorepo, auth + workspace, migrations, audit foundation, design system + responsive shell, CI (workflow kept, currently disabled) | **done** (password reset needs email — pending) |
 | 1 Client & sales | dashboard, clients + contacts, engagements + pipeline, activity | **done** (search/filter, board + list, stage history, interactions) |
 | 2 Commercial docs | proposals + immutable versions, decisions, agreements + signature trail, templates, PDF | **done** (see gaps below) |
 | 3 Delivery & scope | projects, scope versions/freeze, milestones, tasks + dependencies, change requests | **done** (see below) |
 | 4 Finance | invoices, payments + allocations, credit notes — *calculation core already in `packages/shared`* | **done** (see below) |
 | 5 Portal & comms | client portal, comments, email notifications | **done** (see below) |
 | Docs & calendar | document library (PRD §7.11), calendar (§7.14) | **done** (see below) |
+| Meetings | record or upload a meeting, transcript, AI requirements doc and proposal breakdown | **done** (see below) |
 | 6 Hardening | security audit, performance, backup/restore, export/retention, monitoring, e2e | **done** (see below) |
 
 ### Phase 2 — what is and isn't there
@@ -144,16 +155,40 @@ e-signature provider integration (portal signatures are typed-name evidence, not
 
 Not yet: in-browser document preview, an S3 adapter, a real malware scanner, templates for scope documents and client emails, saving generated PDFs into the library automatically, e-signature provider handoff.
 
+### Meetings: what is and isn't there
+
+- **Capture** (`/meetings`, also in the Create menu): record in the browser (microphone, and optionally the call's tab or
+  window audio via screen share), upload an audio or video file, or paste a transcript. Recording asks the user to confirm
+  everyone agreed to it. A meeting can be linked to a client, project or lead.
+- **Transcription** with ElevenLabs Scribe (`scribe_v3` by default):
+  - *Speakers:* when the call's audio is shared, your microphone and the call go on separate channels. Scribe transcribes
+    them separately, and your voice is labelled "You". Otherwise Scribe works out who is speaking; an optional "How many
+    people spoke?" hint helps.
+  - *Editing:* speakers can be renamed, and clicking a timestamp plays the audio from there.
+- **AI drafts** with Claude, each editable and re-draftable:
+  - *Requirements doc:* goals, prioritised requirements with quotes from the transcript, decisions, open questions,
+    action items and risks. PDF preview and Markdown copy.
+  - *Proposal breakdown:* line items in hours (never money), a suggested pricing model, assumptions, exclusions and
+    questions for the client, with a button to open it in the pricing calculator.
+  - *Review:* drafts are suggestions for a person to check. Nothing goes to a client automatically.
+- **Setup:** `ELEVENLABS_API_KEY` and `ANTHROPIC_API_KEY` on the API (see `apps/api/.env.example`). Each part switches off
+  cleanly without its key. Recordings use the same private storage as documents, limited by `MAX_MEETING_MB` (200).
+- **Cost:** roughly $0.20 per hour of audio for Scribe (about double for a split-channel recording, as each channel is
+  billed), plus about $0.45 of Claude for both drafts of an hour-long meeting. Check current provider prices.
+
+Not yet: importing transcript files (VTT/SRT/DOCX) or Zoom's per-participant audio, automatic import from Zoom, Meet or
+Teams, live transcription during the call, and a warning that phone browsers stop recording when the screen locks.
+
 ### Phase 6: hardening
 
 | Area | What exists | Read |
 |---|---|---|
-| Security audit | a test suite generated from all 181 API routes: no session, forged token, wrong audience (staff vs portal), and another workspace given real ids. Every route is refused and nothing changes. Security headers on API and web. Dependency audit clean and gated in CI | `docs/security.md` |
+| Security audit | a test suite generated from all 181 API routes: no session, forged token, wrong audience (staff vs portal), and another workspace given real ids. Every route is refused and nothing changes. Security headers on API and web. Dependency audit clean (the CI gate is disabled for now: run `pnpm audit --prod`) | `docs/security.md` |
 | Performance | 23 endpoints benchmarked at about 125,000 rows (5x a heavy workspace): all under 500 ms p95. Finance totals and balance views moved into SQL, calendar bounded, gzip, date indexes | `docs/performance.md` |
 | Backup and restore | `ops/backup.sh`, `ops/restore.sh` (refuses damaged backups and non-empty targets), `ops/verify-restore.sh` (row counts, content fingerprints of money and approval tables, triggers, files). Verified on 125,127 rows and 1,500 files | `docs/operations.md` |
 | Export and retention | owner-only workspace and client JSON exports (no secrets), contact erasure that keeps legal records, daily retention purge | `docs/operations.md` |
 | Monitoring | request ids, JSON access logs without personal data, `/health/live`, `/health/ready` (database, storage, email backlog), token-protected `/metrics` | `docs/operations.md` |
-| End-to-end | `ops/e2e/run.sh`: 44 browser checks over the built apps, also run in CI | `ops/e2e/` |
+| End-to-end | `ops/e2e/run.sh`: browser checks over the built apps, including the full meetings flow. Run locally (CI disabled) | `ops/e2e/` |
 
 Still open before inviting staff collaborators: per-role permissions, optimistic concurrency on drafts, a script-src CSP with nonces,
 a real malware scanner and an S3 storage adapter (all listed in `docs/security.md`).

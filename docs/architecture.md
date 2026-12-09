@@ -56,6 +56,19 @@ docs/               PRD, design system, these notes
 | Stable error codes (§13) | `{ error: { code, message, details? } }` for every failure |
 | Rate limiting (§10.1) | global throttler; stricter on `/auth/setup`, `/auth/login` |
 
+## Meetings
+
+`apps/api/src/meetings`: a recording, upload or pasted transcript becomes a `Meeting`. Background jobs transcribe it
+(`transcription.ts`, ElevenLabs Scribe) and draft from it (`ai.ts`, Claude).
+
+- **Speakers:** a browser recording with call audio puts the microphone on channel 0 and the call on channel 1. Scribe then
+  transcribes each channel separately, and the microphone's speaker is named "You". Otherwise Scribe diarizes, with the
+  optional speaker count as a hint. If Scribe refuses an option (400/422), the next simpler request is tried.
+- **AI safety:** the transcript is sent as quoted data, never as instructions. The output must match a JSON schema and is
+  checked again on the server. Drafts are suggestions a person edits; nothing is sent to a client without a human step.
+  The breakdown only pre-fills the pricing calculator.
+- **Cost:** the transcript is marked for prompt caching, so the second draft from the same meeting reads it from cache.
+
 ## Deliberately not built yet
 Password reset by email, magic links, optimistic-concurrency version checks on edits, document preview, S3 storage adapter, malware scanning, e-signature provider.
 See the README roadmap.
