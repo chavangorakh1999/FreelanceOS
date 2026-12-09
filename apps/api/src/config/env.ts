@@ -27,6 +27,12 @@ export interface Env {
   cookiePathPrefix: string;
   /** Bearer secret for POST /internal/jobs/run, called by a scheduler when background timers are off. */
   cronSecret: string | undefined;
+  /**
+   * With no mailer, hand email links (password reset, portal invitation) back to the screen instead.
+   * On by default outside production; a deployed dev or staging server (NODE_ENV=production) opts in with
+   * DEV_EMAIL_LINKS=on. Never with SMTP: anyone could reset any password by typing an address.
+   */
+  devEmailLinks: boolean;
 }
 
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
@@ -43,6 +49,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     if (!/^https:\/\//.test(source.WEB_ORIGIN ?? '')) throw new Error('WEB_ORIGIN must be the https address of the web app in production');
     if (source.CRON_SECRET && source.CRON_SECRET.length < 24) throw new Error('CRON_SECRET must be at least 24 characters');
   }
+  if (source.DEV_EMAIL_LINKS === 'on' && source.EMAIL_PROVIDER === 'smtp') throw new Error('DEV_EMAIL_LINKS=on only works without a mailer (EMAIL_PROVIDER=log)');
   if (secret.length < 32) throw new Error('JWT_ACCESS_SECRET must be at least 32 characters');
   return {
     databaseUrl: need('DATABASE_URL'),
@@ -68,5 +75,6 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     trustProxy: Number(source.TRUST_PROXY ?? 1),
     cookiePathPrefix: (source.COOKIE_PATH_PREFIX ?? '').replace(/\/$/, ''),
     cronSecret: source.CRON_SECRET || undefined,
+    devEmailLinks: source.EMAIL_PROVIDER !== 'smtp' && (source.NODE_ENV !== 'production' || source.DEV_EMAIL_LINKS === 'on'),
   };
 }

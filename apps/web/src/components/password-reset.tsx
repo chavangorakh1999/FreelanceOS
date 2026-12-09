@@ -2,20 +2,33 @@
 
 import { useMutation, useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { DevInviteLink } from '@/components/portal-access';
 import { Button, ErrorNote, Field, Input, Spinner } from '@/components/ui';
 import { api } from '@/lib/api';
 
 /** Ask for a reset link. The answer is the same whether or not the address has an account. */
 export function ForgotPasswordForm({ base, loginHref }: { base: '/auth' | '/portal/auth'; loginHref: string }) {
   const [email, setEmail] = useState('');
-  const m = useMutation({ mutationFn: () => api<{ devLink?: string }>(`${base}/password-reset`, { body: { email } }) });
+  const router = useRouter();
+  const m = useMutation({
+    mutationFn: () => api<{ devLink?: string; devMode?: true }>(`${base}/password-reset`, { body: { email } }),
+    // No mailer (development): skip the email and go straight to choosing a new password.
+    onSuccess: (r) => { if (r.devLink) router.push(new URL(r.devLink).pathname); },
+  });
+  if (m.isSuccess && m.data?.devLink) return <Spinner />;
+  if (m.isSuccess && m.data?.devMode) return (
+    <div className="flex flex-col gap-4">
+      <h1 className="text-[30px] font-semibold leading-9 tracking-[-0.03em]">No account with that email</h1>
+      <p className="text-ink-2">No email is sent on this server, so it says so directly: <strong>{email}</strong> doesn’t have an active account here. Check the spelling or sign in with another address.</p>
+      <Button onClick={() => m.reset()} className="self-start">Try another email</Button>
+      <Link href={loginHref} className="text-sm text-accent hover:underline">Back to sign in</Link>
+    </div>
+  );
   if (m.isSuccess) return (
     <div className="flex flex-col gap-4">
       <h1 className="text-[30px] font-semibold leading-9 tracking-[-0.03em]">Check your email</h1>
       <p className="text-ink-2">If <strong>{email}</strong> has an account, a link to choose a new password is on its way. It works once, for one hour.</p>
-      {m.data?.devLink && <DevInviteLink link={m.data.devLink} what="reset link" />}
       <Link href={loginHref} className="text-sm text-accent hover:underline">Back to sign in</Link>
     </div>
   );

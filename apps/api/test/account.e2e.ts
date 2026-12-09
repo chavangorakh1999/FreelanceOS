@@ -65,7 +65,7 @@ describe('business profile and password reset', () => {
 
   it('owner: asks for a reset without revealing whether the address exists, then resets once and signs out every device', async () => {
     const unknown = await h.http().post('/auth/password-reset').send({ email: 'nobody@example.com' }).expect(202);
-    expect(unknown.body).toEqual({});
+    expect(unknown.body.devLink).toBeUndefined(); // no link for an unknown address (tests run without a mailer, so devMode says why)
     expect(await h.prisma.notificationDelivery.count({ where: { category: 'ACCOUNT_SECURITY' } })).toBe(0);
 
     await h.http().post('/auth/password-reset').send({ email: OWNER.email.toUpperCase() }).expect(202);

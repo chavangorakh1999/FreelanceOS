@@ -20,13 +20,14 @@ type Kind = 'staff' | 'portal';
 export class PasswordResetService {
   constructor(private readonly prisma: PrismaService, private readonly notes: NotificationsService, private readonly audit: AuditService, @Inject(ENV) private readonly env: Env) {}
 
-  async request(kind: Kind, rawEmail: string, ip?: string): Promise<{ devLink?: string }> {
+  async request(kind: Kind, rawEmail: string, ip?: string): Promise<{ devLink?: string; devMode?: true }> {
     const email = rawEmail.trim().toLowerCase();
     const account = kind === 'staff'
       ? await this.prisma.user.findUnique({ where: { email }, select: { id: true, disabledAt: true, memberships: { select: { workspaceId: true }, take: 1 } } })
       : await this.prisma.portalUser.findUnique({ where: { email }, select: { id: true, disabledAt: true, memberships: { where: { status: 'ACTIVE' }, select: { workspaceId: true }, take: 1 } } });
     const workspaceId = account?.memberships[0]?.workspaceId;
-    if (!account || account.disabledAt || !workspaceId) return {};
+    // Without a mailer (dev), say so, so the screen can explain why no link came; production never tells.
+    if (!account || account.disabledAt || !workspaceId) return this.env.devEmailLinks ? { devMode: true } : {};
     const token = randomBytes(32).toString('base64url');
     const path = kind === 'staff' ? `/reset-password/${token}` : `/portal/reset-password/${token}`;
     await this.prisma.$transaction(async (tx) => {
@@ -40,7 +41,7 @@ export class PasswordResetService {
       });
       await this.audit.record(tx, { workspaceId, actorType: kind === 'staff' ? 'USER' : 'CLIENT_CONTACT', actorId: account.id, action: 'auth.password_reset_requested', targetType: kind === 'staff' ? 'user' : 'portal_user', targetId: account.id, ip });
     });
-    return this.env.emailProvider === 'log' && this.env.nodeEnv !== 'production' ? { devLink: `${this.env.webOrigin.replace(/\/$/, '')}${path}` } : {};
+    return this.env.devEmailLinks ? { devLink: `${this.env.webOrigin.replace(/\/$/, '')}${path}`, devMode: true } : {};
   }
 
   async check(kind: Kind, token: string) {

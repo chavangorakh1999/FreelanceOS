@@ -76,16 +76,17 @@ const ok = (m) => console.log('✓ ' + m);
   // Forgot password, from the sign-in page.
   const anon = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
   await anon.goto(WEB + '/login'); await anon.getByRole('link', { name: 'Forgot password?' }).click(); await anon.waitForURL('**/forgot-password');
+  // No mailer here, so an unknown address says so, and a known one goes straight to choosing a new password.
+  await anon.getByLabel('Email').fill('nobody@example.com'); await anon.getByRole('button', { name: 'Send reset link' }).click();
+  await anon.getByRole('heading', { name: 'No account with that email' }).waitFor(); await anon.getByRole('button', { name: 'Try another email' }).click();
   await anon.getByLabel('Email').fill('owner@example.com'); await anon.getByRole('button', { name: 'Send reset link' }).click();
-  await anon.getByRole('heading', { name: 'Check your email' }).waitFor();
-  const link = await anon.locator('a[href*="/reset-password/"]').first().getAttribute('href');
-  await anon.goto(link.trim());
+  await anon.waitForURL(/\/reset-password\/[\w-]+$/); const link = anon.url();
   await anon.getByLabel('New password').fill('a brand new long password'); await anon.getByLabel('Type it again').fill('a brand new long password');
   await anon.getByRole('button', { name: 'Set new password' }).click(); await anon.getByRole('heading', { name: 'Password changed' }).waitFor();
   await anon.goto(link.trim()); await anon.getByRole('heading', { name: 'This link has expired' }).waitFor();
   await anon.goto(WEB + '/login'); await anon.getByLabel('Email').fill('owner@example.com'); await anon.getByLabel('Password').fill('a brand new long password');
   await anon.getByRole('button', { name: 'Sign in' }).click(); await anon.waitForURL('**/dashboard');
-  ok('forgot password: link from the sign-in page, new password set, link works once, sign-in with the new password');
+  ok('forgot password without a mailer: unknown address says so; known one goes straight to a new password, works once, sign-in with it');
 
   if (errors.length) throw new Error('page errors: ' + errors.join('; '));
   console.log('FIRST RUN OK');

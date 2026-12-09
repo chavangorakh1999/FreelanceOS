@@ -71,7 +71,7 @@ export class PortalAdminService {
       });
       await this.audit.record(tx, { workspaceId: a.workspaceId, actorId: a.userId, action: 'portal.invited', targetType: 'client_contact', targetId: contact.id, ip: a.ip, metadata: { clientId, role: dto.role, projectCount: dto.projectIds?.length ?? 0 } });
       // Development only: with the log email provider nothing is actually sent, so hand the link back to the person testing.
-      const devLink = this.env.emailProvider === 'log' && this.env.nodeEnv !== 'production' ? `${this.env.webOrigin.replace(/\/$/, '')}/portal/accept/${token}` : undefined;
+      const devLink = this.env.devEmailLinks ? `${this.env.webOrigin.replace(/\/$/, '')}/portal/accept/${token}` : undefined;
       return { id: inv.id, expiresAt, devLink };
     }
   }
