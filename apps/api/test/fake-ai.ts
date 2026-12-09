@@ -6,7 +6,7 @@ export interface FakeAi {
   url: string;
   seen: Seen[];
   /** Next speech-to-text answer: a status and JSON body. */
-  stt: { status: number; body: unknown };
+  stt: { status: number; body: unknown; /** Answer 400 to requests whose form matches, as the API does for an option it does not take. */ refuse?: RegExp };
   /** Next Claude answer, by kind (picked from the system prompt). */
   claude: { requirements: unknown; breakdown: unknown; stopReason?: string; status?: number };
   close: () => Promise<void>;
@@ -16,7 +16,7 @@ export interface FakeAi {
 export async function fakeAi(): Promise<FakeAi> {
   const f = {
     seen: [] as Seen[],
-    stt: { status: 200, body: {} as unknown },
+    stt: { status: 200, body: {} as unknown, refuse: undefined as RegExp | undefined },
     claude: { requirements: {} as unknown, breakdown: {} as unknown, stopReason: 'end_turn' as string | undefined, status: 200 as number | undefined },
   };
   const server: Server = createServer((req, res) => {
@@ -26,7 +26,7 @@ export async function fakeAi(): Promise<FakeAi> {
       const body = Buffer.concat(chunks);
       f.seen.push({ path: req.url ?? '', headers: req.headers, body });
       const send = (status: number, json: unknown) => { res.writeHead(status, { 'content-type': 'application/json', 'request-id': 'req_fake' }); res.end(JSON.stringify(json)); };
-      if (req.url?.startsWith('/v1/speech-to-text')) return send(f.stt.status, f.stt.body);
+      if (req.url?.startsWith('/v1/speech-to-text')) return f.stt.refuse?.test(body.toString('latin1')) ? send(400, { detail: { status: 'invalid_parameters', message: 'Unsupported combination' } }) : send(f.stt.status, f.stt.body);
       if (req.url?.startsWith('/v1/messages')) {
         if (f.claude.status && f.claude.status !== 200) return send(f.claude.status, { type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } });
         const p = JSON.parse(body.toString()) as { model: string; system: { text: string }[] };

@@ -65,7 +65,7 @@ const fake = http.createServer((req, res) => {
 
 (async () => {
   await new Promise((r) => fake.listen(4998, '127.0.0.1', r));
-  const b = await chromium.launch({ ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}), args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
+  const b = await chromium.launch({ ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}), args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required', '--auto-select-desktop-capture-source=Entire screen'] });
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, permissions: ['microphone', 'clipboard-read', 'clipboard-write'] });
   const p = await ctx.newPage(); page = p;
   const errs = []; p.on('pageerror', (e) => errs.push(e.message));
@@ -81,6 +81,7 @@ const fake = http.createServer((req, res) => {
   await dlg.getByLabel('Title').fill('Discovery call with Northwind');
   await dlg.getByLabel('Client (optional)').selectOption({ label: 'Northwind Labs' });
   await dlg.getByLabel('Project (optional)').selectOption({ label: 'Billing portal rebuild' });
+  await dlg.getByLabel('How many people spoke? (optional)').selectOption('2');
   const start = dlg.getByRole('button', { name: 'Start recording' });
   assert(await start.isDisabled(), 'recording needs consent first');
   await dlg.getByText('Everyone in the meeting knows it is being recorded and agrees.').click();
@@ -99,7 +100,8 @@ const fake = http.createServer((req, res) => {
   const stt = seen.find((s) => s.path.startsWith('/v1/speech-to-text'));
   assert(stt && stt.headers['xi-api-key'] === 'e2e-elevenlabs-key', 'Scribe got the key');
   assert(/name="diarize"\r\n\r\ntrue/.test(stt.head) && /Content-Type: audio\/(webm|ogg|mp4)/i.test(stt.head) && stt.size > 5000, 'Scribe got a real recording with diarisation');
-  ok(`transcribed (${Math.round(stt.size / 1024)} KB of audio sent to Scribe with diarisation)`);
+  assert(/name="num_speakers"\r\n\r\n2/.test(stt.head) && /name="model_id"\r\n\r\nscribe_v3/.test(stt.head), 'speaker count and model sent');
+  ok(`transcribed (${Math.round(stt.size / 1024)} KB of audio sent to Scribe with diarisation, 2 speakers)`);
   await p.getByText('We sell handmade ceramics').waitFor();
   await p.locator('audio').waitFor();
   assert(await p.locator('audio').evaluate((a) => new Promise((r) => { if (a.readyState >= 1) r(a.duration > 1); else a.addEventListener('loadedmetadata', () => r(a.duration > 1 || a.duration === Infinity)); })), 'the recording plays back');
@@ -169,7 +171,23 @@ const fake = http.createServer((req, res) => {
   await d2.getByRole('button', { name: 'Save transcript' }).click();
   await p.waitForURL(/\/meetings\/[0-9a-f-]{36}$/); await p.getByText('Transcript ready').waitFor();
   await p.getByText('We need a store locator').waitFor(); ok('pasted transcript saved and ready to draft');
-  await p.goto(WEB + '/meetings'); await p.getByText('Discovery call with Northwind').waitFor(); await p.getByText('Follow-up with Acme').waitFor();
+  // Recording with the call's tab: your mic and the call go on separate channels, and Scribe is asked to use them.
+  await p.goto(WEB + '/meetings?new=1');
+  const d3 = p.locator('dialog[open]');
+  await d3.getByLabel('Title').fill('Call with Acme over Meet');
+  await d3.getByText('Also record the call from a browser tab').click();
+  await d3.getByText('Everyone in the meeting knows it is being recorded and agrees.').click();
+  await d3.getByRole('button', { name: 'Start recording' }).click();
+  await d3.getByText('with call audio').waitFor({ timeout: 10000 });
+  await p.waitForTimeout(2500);
+  await d3.getByRole('button', { name: 'Stop and save' }).click();
+  await p.waitForURL(/\/meetings\/[0-9a-f-]{36}$/, { timeout: 30000 }); await p.getByText('Transcript ready').waitFor({ timeout: 30000 });
+  const split = seen.filter((x) => x.path.startsWith('/v1/speech-to-text')).pop();
+  assert(/name="use_multi_channel"\r\n\r\ntrue/.test(split.head) && !/num_speakers/.test(split.head), 'multichannel requested for a split recording');
+  assert(split.head.includes('\x9f\x81\x02'), 'the recording is stereo (Opus track with 2 channels)');
+  ok('recording with the call tab: mic and call on separate channels, multichannel transcription requested');
+
+  await p.goto(WEB + '/meetings'); await p.getByText('Discovery call with Northwind').waitFor(); await p.getByText('Follow-up with Acme').waitFor(); await p.getByText('Call with Acme over Meet').waitFor();
   await p.screenshot({ path: `${out}/06-list.png` }); ok('both meetings listed');
 
   // Phone width.

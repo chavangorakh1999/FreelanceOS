@@ -81,7 +81,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     trustProxy: Number(source.TRUST_PROXY ?? 1),
     cookiePathPrefix: (source.COOKIE_PATH_PREFIX ?? '').replace(/\/$/, ''),
     cronSecret: source.CRON_SECRET || undefined,
-    elevenLabs: source.ELEVENLABS_API_KEY ? { apiKey: source.ELEVENLABS_API_KEY, baseUrl: (source.ELEVENLABS_API_BASE ?? 'https://api.elevenlabs.io').replace(/\/$/, ''), model: source.ELEVENLABS_STT_MODEL ?? 'scribe_v1' } : undefined,
+    elevenLabs: source.ELEVENLABS_API_KEY ? { apiKey: source.ELEVENLABS_API_KEY, baseUrl: (source.ELEVENLABS_API_BASE ?? 'https://api.elevenlabs.io').replace(/\/$/, ''), model: source.ELEVENLABS_STT_MODEL ?? 'scribe_v3' } : undefined,
     ai: source.ANTHROPIC_API_KEY || source.ANTHROPIC_AUTH_TOKEN ? { model: source.AI_MODEL ?? 'claude-opus-5-5' } : undefined,
     maxMeetingBytes: Number(source.MAX_MEETING_MB ?? 200) * 1024 * 1024,
     devEmailLinks: source.EMAIL_PROVIDER !== 'smtp' && (source.NODE_ENV !== 'production' || source.DEV_EMAIL_LINKS === 'on'),

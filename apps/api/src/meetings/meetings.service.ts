@@ -16,7 +16,7 @@ import { draft, schemas } from './ai';
 import { clock, Segment, speakerLabel, transcribe } from './transcription';
 
 export interface AudioUpload { buffer: Buffer; originalname: string; size: number; mimetype: string }
-export interface CreateMeeting { title: string; occurredAt?: Date; clientId?: string; projectId?: string; engagementId?: string; transcript?: string; recorded?: boolean }
+export interface CreateMeeting { title: string; occurredAt?: Date; clientId?: string; projectId?: string; engagementId?: string; transcript?: string; recorded?: boolean; speakers?: number; splitChannels?: boolean }
 export interface UpdateMeeting { title?: string; occurredAt?: Date; clientId?: string | null; projectId?: string | null; engagementId?: string | null; speakerNames?: Record<string, string>; transcript?: string }
 
 /** A job still "running" after this long died with its process (a deploy or crash); it is shown as failed so it can be retried. */
@@ -90,7 +90,7 @@ export class MeetingsService {
       if (!mime) throw new DomainError('NOT_AUDIO', 'That file is not a recording we can read. Use WebM, MP3, M4A, WAV, OGG or FLAC.', 415);
       const key = `meetings/${a.workspaceId}/${randomUUID()}.${EXT[mime]}`;
       await this.storage.put(key, file.buffer);
-      meeting = await this.prisma.meeting.create({ data: { ...base, source: dto.recorded ? MeetingSource.RECORDED : MeetingSource.UPLOADED, status: 'TRANSCRIBING', audioKey: key, audioMime: mime, audioBytes: file.size } });
+      meeting = await this.prisma.meeting.create({ data: { ...base, source: dto.recorded ? MeetingSource.RECORDED : MeetingSource.UPLOADED, status: 'TRANSCRIBING', audioKey: key, audioMime: mime, audioBytes: file.size, speakerCount: dto.speakers ?? null, splitChannels: !!dto.splitChannels } });
     } else {
       const text = dto.transcript?.trim() ?? '';
       if (text.length < 20) throw new DomainError('TRANSCRIPT_REQUIRED', 'Add a recording, or paste the meeting transcript.', 422);
@@ -215,9 +215,11 @@ export class MeetingsService {
   private async transcribe(id: string) {
     const m = await this.prisma.meeting.findUniqueOrThrow({ where: { id } });
     try {
-      const t = await transcribe(this.env.elevenLabs!, await this.storage.get(m.audioKey!), m.audioMime ?? 'audio/webm', `meeting.${EXT[m.audioMime ?? ''] ?? 'webm'}`);
+      const t = await transcribe(this.env.elevenLabs!, await this.storage.get(m.audioKey!), m.audioMime ?? 'audio/webm', `meeting.${EXT[m.audioMime ?? ''] ?? 'webm'}`, { speakers: m.speakerCount, splitChannels: m.splitChannels });
       if (!t.text) throw new DomainError('EMPTY_TRANSCRIPT', 'No speech was found in the recording. Check the microphone was picked up.', 422);
-      await this.prisma.meeting.update({ where: { id }, data: { status: 'READY', error: null, transcript: t.text, segments: t.segments as unknown as Prisma.InputJsonValue, durationSec: t.durationSec, language: t.language } });
+      await this.prisma.meeting.update({ where: { id }, data: { status: 'READY', error: null, transcript: t.text, segments: t.segments as unknown as Prisma.InputJsonValue, durationSec: t.durationSec, language: t.language,
+        // On a split recording the one voice on your microphone is you; you can still rename it.
+        ...(t.micSpeaker && !(m.speakerNames as Record<string, string>)[t.micSpeaker] ? { speakerNames: { ...(m.speakerNames as Record<string, string>), [t.micSpeaker]: 'You' } } : {}) } });
     } catch (e) {
       await this.prisma.meeting.update({ where: { id }, data: { status: 'FAILED', error: e instanceof DomainError ? e.message : 'Transcription failed. Try again.' } }).catch(() => undefined);
       if (!(e instanceof DomainError)) throw e;

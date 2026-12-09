@@ -72,11 +72,14 @@ Prices are rough monthly figures for a single freelancer or small studio. Check 
    never with real clients. It is refused when `EMAIL_PROVIDER=smtp`, and the API logs a warning at start.
 
    **Meetings (optional).** To transcribe recorded or uploaded calls, set `ELEVENLABS_API_KEY` (ElevenLabs Scribe, with
-   speaker separation; `ELEVENLABS_STT_MODEL` defaults to `scribe_v1`). To have AI draft a requirements document and a
+   speaker separation; `ELEVENLABS_STT_MODEL` defaults to `scribe_v3`). To have AI draft a requirements document and a
    pricing breakdown from a transcript, set `ANTHROPIC_API_KEY` (`AI_MODEL` defaults to `claude-opus-5-5`). Allow
    outbound HTTPS to `api.elevenlabs.io` and `api.anthropic.com`. Without them, meetings still work by pasting a
    transcript, and drafting is switched off. Recordings are stored with your other files, up to `MAX_MEETING_MB`
-   (default 200) each; a one-hour browser recording is about 20 MB. The transcript and the recording go to those two
+   (default 200) each; a one-hour browser recording is about 20 MB. When a recording includes a call's tab audio, your
+   microphone and the call are kept on separate channels and sent with ElevenLabs' multichannel option, so your voice
+   is never confused with the client's. ElevenLabs bills each channel for the full length, so those recordings cost
+   about twice as much to transcribe. Telling the app how many people spoke is passed on to help diarisation. The transcript and the recording go to those two
    providers, so tell clients, and the recorder asks for everyone's consent before it starts. Long uploads need the
    shared-domain setup in step 5 rather than the Vercel proxy.
 

@@ -1968,6 +1968,10 @@ model Meeting {
   segments     Json?
   /// { "speaker_0": "Priya" }: names given to diarized speakers.
   speakerNames Json          @default("{}")
+  /// How many people the user said spoke (helps diarization); null when not given.
+  speakerCount Int?
+  /// The recording holds the user's microphone and the call on separate channels (0 and 1).
+  splitChannels Boolean @default(false)
   error        String?
   createdAt    DateTime      @default(now()) @db.Timestamptz
   updatedAt    DateTime      @updatedAt @db.Timestamptz

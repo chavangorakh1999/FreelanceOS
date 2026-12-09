@@ -25,6 +25,7 @@ export function NewMeetingDialog({ open, onClose, preset }: { open: boolean; onC
   const projects = useQuery({ queryKey: ['projects', 'for-client', clientId], queryFn: () => api<Paged<ProjectSummary>>('/projects', { query: { clientId, pageSize: 100 } }), enabled: open && !!clientId });
   const [file, setFile] = useState<File | null>(null);
   const [transcript, setTranscript] = useState('');
+  const [speakers, setSpeakers] = useState('');
   const [recording, setRecording] = useState<Recording | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -42,6 +43,8 @@ export function NewMeetingDialog({ open, onClose, preset }: { open: boolean; onC
     if (clientId) form.append('clientId', clientId);
     if (projectId) form.append('projectId', projectId);
     if (preset?.engagementId) form.append('engagementId', preset.engagementId);
+    if (speakers && mode !== 'paste') form.append('speakers', speakers);
+    if (rec?.splitChannels) form.append('splitChannels', 'true');
     if (rec) { form.append('recorded', 'true'); form.append('file', rec.blob, `meeting.${rec.mime.includes('mp4') ? 'm4a' : rec.mime.includes('ogg') ? 'ogg' : 'webm'}`); }
     else if (mode === 'upload' && file) form.append('file', file, file.name);
     else form.append('transcript', transcript);
@@ -49,7 +52,7 @@ export function NewMeetingDialog({ open, onClose, preset }: { open: boolean; onC
     try {
       const m = await uploadWithProgress<MeetingDetail>('/meetings', form, setProgress);
       void qc.invalidateQueries({ queryKey: ['meetings'] });
-      setRecording(null); setFile(null); setTranscript(''); setTitle('');
+      setRecording(null); setFile(null); setTranscript(''); setTitle(''); setSpeakers('');
       onClose();
       router.push(`/meetings/${m.id}`);
     } catch (e) { setError(e); } finally { setProgress(null); }
@@ -74,6 +77,8 @@ export function NewMeetingDialog({ open, onClose, preset }: { open: boolean; onC
             <option value="">No client yet</option>{clients.data?.items.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>}</Field>
           <Field label="Project (optional)">{(id) => <Select id={id} value={projectId} onChange={(e) => setProjectId(e.target.value)} disabled={!clientId || !!preset?.projectId}>
             <option value="">{clientId ? 'Not for a project yet' : 'Pick a client first'}</option>{projects.data?.items.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select>}</Field>
+          {mode !== 'paste' && <Field label="How many people spoke? (optional)" hint="Counting yourself. Knowing this helps tell voices apart.">{(id, d) => <Select id={id} aria-describedby={d} value={speakers} onChange={(e) => setSpeakers(e.target.value)} disabled={busy}>
+            <option value="">Not sure</option>{[2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n}>{n}</option>)}</Select>}</Field>}
         </div>
 
         {mode === 'record' && (recording

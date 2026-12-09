@@ -4,7 +4,8 @@ import { Mic, MonitorSpeaker, Pause, Play, Square } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui';
 
-export interface Recording { blob: Blob; mime: string; seconds: number }
+/** `splitChannels`: your microphone is the left channel and the call's tab audio the right, so the two are never confused. */
+export interface Recording { blob: Blob; mime: string; seconds: number; splitChannels: boolean }
 
 const TYPES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
 const pickType = () => (typeof MediaRecorder === 'undefined' ? null : TYPES.find((t) => MediaRecorder.isTypeSupported(t)) ?? '');
@@ -60,9 +61,19 @@ export function Recorder({ onDone, onActive, disabled }: { onDone: (r: Recording
       const ctx = new AudioContext();
       const dest = ctx.createMediaStreamDestination();
       const analyser = ctx.createAnalyser(); analyser.fftSize = 512;
-      for (const s of streams) { const src = ctx.createMediaStreamSource(s); src.connect(dest); src.connect(analyser); }
+      const split = streams.length > 1;
+      if (split) {
+        // Your mic on channel 0, the call on channel 1, each folded to mono first: the transcription then knows which
+        // voice is yours without guessing.
+        const merger = ctx.createChannelMerger(2);
+        streams.forEach((s, n) => {
+          const mono = ctx.createGain(); mono.channelCount = 1; mono.channelCountMode = 'explicit'; mono.channelInterpretation = 'speakers';
+          const src = ctx.createMediaStreamSource(s); src.connect(mono); src.connect(analyser); mono.connect(merger, 0, n);
+        });
+        dest.channelCount = 2; merger.connect(dest);
+      } else for (const s of streams) { const src = ctx.createMediaStreamSource(s); src.connect(dest); src.connect(analyser); }
       const type = pickType()!;
-      const rec = new MediaRecorder(dest.stream, { ...(type ? { mimeType: type } : {}), audioBitsPerSecond: 48_000 });
+      const rec = new MediaRecorder(dest.stream, { ...(type ? { mimeType: type } : {}), audioBitsPerSecond: split ? 64_000 : 48_000 });
       const chunks: Blob[] = [];
       rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
       rec.onstop = () => {
@@ -70,7 +81,7 @@ export function Recorder({ onDone, onActive, disabled }: { onDone: (r: Recording
         const secs = l ? Math.round((Date.now() - l.startedAt - l.pausedFor - (l.pausedAt ? Date.now() - l.pausedAt : 0)) / 1000) : seconds;
         const mime = rec.mimeType || type || 'audio/webm';
         cleanup(); setState('idle'); setLevel(0);
-        onDone({ blob: new Blob(chunks, { type: mime }), mime, seconds: secs });
+        onDone({ blob: new Blob(chunks, { type: mime }), mime, seconds: secs, splitChannels: split });
       };
       rec.start(1000);
       const buf = new Uint8Array(analyser.frequencyBinCount);
@@ -96,7 +107,7 @@ export function Recorder({ onDone, onActive, disabled }: { onDone: (r: Recording
           {canShareTab && (
             <label className="flex items-start gap-2.5 text-sm">
               <input type="checkbox" checked={withTab} onChange={(e) => setWithTab(e.target.checked)} className="mt-0.5 size-4 accent-[var(--ink)]" />
-              <span><span className="font-medium">Also record the call from a browser tab</span><span className="block text-muted">For Google Meet, Zoom or Teams in the browser: pick the call’s tab and tick “Share tab audio”. Without it only your side is heard.</span></span>
+              <span><span className="font-medium">Also record the call from a browser tab</span><span className="block text-muted">For Google Meet, Zoom or Teams in the browser: pick the call’s tab and tick “Share tab audio”. Your voice and the call are kept on separate channels, so the transcript never confuses you with the client. Without it, only your side is heard clearly.</span></span>
             </label>
           )}
           <label className="flex items-start gap-2.5 text-sm">

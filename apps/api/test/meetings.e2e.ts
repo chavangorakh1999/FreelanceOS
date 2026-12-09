@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { loadEnv } from '../src/config/env';
 import { MeetingsService } from '../src/meetings/meetings.service';
+import { attempts, toTranscript } from '../src/meetings/transcription';
 import { delivery } from './delivery-helpers';
 import { fakeAi, FakeAi } from './fake-ai';
 import { bearer, createHarness, Harness, seedOtherWorkspace, setupOwner } from './harness';
@@ -79,7 +80,7 @@ describe('meetings: transcripts become AI drafts', () => {
     expect((await http().get('/meetings/capabilities').set(bearer(token)).expect(200)).body).toEqual({ transcription: true, ai: true, maxUploadMb: 200 });
     expect(loadEnv({ DATABASE_URL: 'x', JWT_ACCESS_SECRET: 'x'.repeat(32) }).elevenLabs).toBeUndefined();
     expect(loadEnv({ DATABASE_URL: 'x', JWT_ACCESS_SECRET: 'x'.repeat(32) }).ai).toBeUndefined();
-    expect(loadEnv({ DATABASE_URL: 'x', JWT_ACCESS_SECRET: 'x'.repeat(32), ELEVENLABS_API_KEY: 'k', ANTHROPIC_API_KEY: 'k' })).toMatchObject({ elevenLabs: { model: 'scribe_v1', baseUrl: 'https://api.elevenlabs.io' }, ai: { model: 'claude-opus-5-5' } });
+    expect(loadEnv({ DATABASE_URL: 'x', JWT_ACCESS_SECRET: 'x'.repeat(32), ELEVENLABS_API_KEY: 'k', ANTHROPIC_API_KEY: 'k' })).toMatchObject({ elevenLabs: { model: 'scribe_v3', baseUrl: 'https://api.elevenlabs.io' }, ai: { model: 'claude-opus-5-5' } });
   });
 
   it('a pasted transcript is ready at once, and drafts requirements with Claude using a JSON schema', async () => {
@@ -125,7 +126,7 @@ describe('meetings: transcripts become AI drafts', () => {
     const stt = ai.seen.find((s) => s.path === '/v1/speech-to-text')!;
     expect(stt.headers['xi-api-key']).toBe('xi-test');
     const form = stt.body.toString('latin1');
-    for (const f of ['model_id"\r\n\r\nscribe_v1', 'diarize"\r\n\r\ntrue', 'timestamps_granularity"\r\n\r\nword']) expect(form).toContain(f);
+    for (const f of ['model_id"\r\n\r\nscribe_v3', 'diarize"\r\n\r\ntrue', 'timestamps_granularity"\r\n\r\nword']) expect(form).toContain(f);
 
     // The recording plays back byte for byte.
     const audio = await http().get(`/meetings/${m.id}/audio`).set(bearer(token)).buffer(true).parse((res, cb) => { const c: Buffer[] = []; res.on('data', (d: Buffer) => c.push(d)); res.on('end', () => cb(null, Buffer.concat(c))); }).expect(200);
@@ -147,6 +148,55 @@ describe('meetings: transcripts become AI drafts', () => {
     expect(kept).toMatchObject({ hasAudio: false, audio: null, transcript: SCRIBE.text });
     expect(existsSync(`/tmp/fos-test-storage/${row.audioKey}`)).toBe(false);
     await http().get(`/meetings/${m.id}/audio`).set(bearer(token)).expect(404);
+  });
+
+  it('a recording with your mic and the call on separate channels: speakers per channel, and you are named', async () => {
+    // A combined multichannel answer: channel 0 is the mic (you), channel 1 the call with two people on it.
+    const w = (text: string, start: number, ch: number, sp: string) => ({ text, start, end: start + 0.4, type: 'word', speaker_id: sp, channel_index: ch });
+    ai.stt = { status: 200, body: { language_code: 'en', text: '', words: [w('Hello', 0, 0, 'speaker_0'), w('Hi', 1, 1, 'speaker_0'), w('Morning', 2, 1, 'speaker_1'), w('Great', 3, 0, 'speaker_0')] },
+      refuse: /name="use_multi_channel"[\s\S]*name="diarize"/ }; // pretend diarize and multichannel do not combine
+    const m = (await http().post('/meetings').set(bearer(token)).field('title', 'Call').field('recorded', 'true').field('splitChannels', 'true').field('speakers', '3')
+      .attach('file', WEBM, { filename: 'call.webm', contentType: 'audio/webm' }).expect(201)).body;
+    await svc.settle();
+    const done = await get(m.id);
+    expect(done.status).toBe('READY');
+    expect(done.segments.map((x: { speaker: string; text: string }) => `${x.speaker}:${x.text}`)).toEqual(['speaker_0:Hello', 'speaker_1:Hi', 'speaker_2:Morning', 'speaker_0:Great']);
+    expect(done.speakerNames).toEqual({ speaker_0: 'You' });
+    const forms = ai.seen.filter((x) => x.path === '/v1/speech-to-text').map((x) => x.body.toString('latin1'));
+    expect(forms).toHaveLength(2); // refused once, then multichannel without diarization
+    expect(forms[1]).toContain('use_multi_channel"\r\n\r\ntrue');
+    expect(forms[1]).toContain('multichannel_output_style"\r\n\r\ncombined');
+    expect(forms[1]).not.toContain('name="diarize"');
+    for (const f of forms) expect(f).not.toContain('num_speakers'); // the channels decide the speakers
+  });
+
+  it('passes how many people spoke, and drops it if the API will not take it', async () => {
+    ai.stt = { status: 200, body: SCRIBE, refuse: /name="num_speakers"/ };
+    const m = (await http().post('/meetings').set(bearer(token)).field('title', 'Workshop').field('speakers', '4').attach('file', WEBM, { filename: 'call.webm', contentType: 'audio/webm' }).expect(201)).body;
+    await svc.settle();
+    expect((await get(m.id)).status).toBe('READY');
+    const forms = ai.seen.filter((x) => x.path === '/v1/speech-to-text').map((x) => x.body.toString('latin1'));
+    expect(forms[0]).toContain('num_speakers"\r\n\r\n4');
+    expect(forms[0]).toContain('diarize"\r\n\r\ntrue');
+    expect(forms[1]).not.toContain('num_speakers');
+    await http().post('/meetings').set(bearer(token)).field('title', 'x').field('speakers', '40').attach('file', WEBM, { filename: 'c.webm', contentType: 'audio/webm' }).expect(400);
+  });
+
+  it('reads both multichannel answer styles and plain diarization the same way', () => {
+    expect(attempts('scribe_v3', {})).toEqual([{ model_id: 'scribe_v3', timestamps_granularity: 'word', tag_audio_events: 'false', diarize: 'true' }]);
+    expect(attempts('m', { speakers: 50 })[0]!.num_speakers).toBe('32');
+    expect(attempts('m', { splitChannels: true, speakers: 3 }).map((a) => a.num_speakers)).toEqual([undefined, undefined, undefined]);
+    // "separate" style: one transcript per channel, merged by time.
+    const sep = toTranscript({ transcripts: [
+      { channel_index: 0, language_code: 'en', words: [{ text: 'Hello', start: 0, end: 1, type: 'word' }, { text: 'Bye', start: 9, end: 10, type: 'word' }] },
+      { channel_index: 1, words: [{ text: 'Hi', start: 2, end: 3, type: 'word' }] },
+    ] });
+    expect(sep.segments.map((x) => `${x.speaker}:${x.text}`)).toEqual(['speaker_0:Hello', 'speaker_1:Hi', 'speaker_0:Bye']);
+    expect(sep).toMatchObject({ micSpeaker: 'speaker_0', language: 'en', durationSec: 10, text: 'Hello\nHi\nBye' });
+    // Two voices on the mic channel (an in-room meeting): nobody is assumed to be you.
+    expect(toTranscript({ words: [{ text: 'a', start: 0, end: 1, channel_index: 0, speaker_id: 'speaker_0' }, { text: 'b', start: 2, end: 3, channel_index: 0, speaker_id: 'speaker_1' }] }).micSpeaker).toBeNull();
+    // Plain diarization keeps working, and renumbers by first appearance.
+    expect(toTranscript({ words: [{ text: 'x', start: 0, end: 1, speaker_id: 'speaker_3' }, { text: 'y', start: 2, end: 3, speaker_id: 'speaker_1' }] }).segments.map((x) => x.speaker)).toEqual(['speaker_0', 'speaker_1']);
   });
 
   it('refuses files that are not audio, reports a failed transcription and retries it', async () => {

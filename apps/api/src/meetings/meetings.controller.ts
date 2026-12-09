@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Module, Param, ParseEnumPipe, 
 import { FileInterceptor } from '@nestjs/platform-express';
 import { MeetingNoteKind } from '@prisma/client';
 import { Transform, Type } from 'class-transformer';
-import { IsBoolean, IsDate, IsObject, IsOptional, IsString, IsUUID, MaxLength, MinLength, ValidateIf } from 'class-validator';
+import { IsBoolean, IsDate, IsInt, Max, Min, IsObject, IsOptional, IsString, IsUUID, MaxLength, MinLength, ValidateIf } from 'class-validator';
 import type { Response } from 'express';
 import { AccountModule } from '../account/account.module';
 import { Auth, AuthContext } from '../common/auth';
@@ -21,6 +21,10 @@ class CreateMeetingDto {
   @IsOptional() @IsString() @MaxLength(600_000) transcript?: string;
   /** Recorded in the browser (as opposed to an uploaded file). */
   @IsOptional() @Transform(({ value }) => value === true || value === 'true') @IsBoolean() recorded?: boolean;
+  /** How many people spoke, when the user knows; helps tell them apart. */
+  @IsOptional() @Transform(({ value }) => (value === '' || value == null ? undefined : Number(value))) @IsInt() @Min(1) @Max(32) speakers?: number;
+  /** The recording has the user's microphone on channel 0 and the call on channel 1. */
+  @IsOptional() @Transform(({ value }) => value === true || value === 'true') @IsBoolean() splitChannels?: boolean;
 }
 
 class UpdateMeetingDto {
