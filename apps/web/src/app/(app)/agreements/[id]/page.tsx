@@ -1,21 +1,22 @@
 'use client';
 
-import { blankIn, useAutosave, useUnsavedChanges } from '@/lib/unsaved';
+import { blankIn, Flush, useAutosave, useFlushInto, useUnsavedChanges } from '@/lib/unsaved';
+import { PdfPreview } from '@/components/pdf-preview';
 import { SaveState } from '@/components/save-state';
 import { WhoSees } from '@/components/who-sees';
 import { Crumbs } from '@/components/crumbs';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, Hash, Plus, Trash2 } from 'lucide-react';
+import { FileText, Hash, Plus, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { SignatureImage } from '@/components/signature-image';
 import { SignaturePad, SignatureValue } from '@/components/signature-pad';
 import { AgreementBadge, LockedBadge } from '@/components/status';
 import { useMe } from '@/lib/auth';
 import { Badge, Button, Card, Dialog, ErrorNote, Field, Input, PageHeader, Select, Spinner, Textarea } from '@/components/ui';
 import { hasPlaceholder } from '@freelanceos/shared';
-import { AgreementDetail, AgreementVersion, api, ApiError, downloadFile, fetchBlobUrl, Signer, unlessNotFound } from '@/lib/api';
+import { AgreementDetail, AgreementVersion, api, ApiError, fetchBlobUrl, fetchFile, Signer, unlessNotFound } from '@/lib/api';
 import { fmtDate, fmtDateTime } from '@/lib/format';
 
 /** Fields the server requires: autosave waits while any is blank. */
@@ -32,7 +33,8 @@ export default function AgreementPage() {
   const version = useQuery({ queryKey: ['agreement', id, 'v', n], queryFn: () => api<AgreementVersion>(`/agreements/${id}/versions/${n}`), enabled: !!detail.data });
   const [voiding, setVoiding] = useState(false);
   const [recording, setRecording] = useState<{ signer: Signer; type: 'SIGNED' | 'DECLINED' } | null>(null);
-  const [pdfError, setPdfError] = useState<unknown>(null);
+  const [previewing, setPreviewing] = useState(false);
+  const flush = useRef<Flush | null>(null);
   const [signing, setSigning] = useState<Signer | null>(null);
   const me = useMe();
   const refresh = () => { void qc.invalidateQueries({ queryKey: ['agreement', id] }); void qc.invalidateQueries({ queryKey: ['agreements'] }); };
@@ -51,13 +53,14 @@ export default function AgreementPage() {
       <PageHeader title={ag.title}
         subtitle={<>{ag.number}, <Link href={`/clients/${ag.client.id}`} className="hover:underline">{ag.client.name}</Link>{ag.proposal && <>, from <Link href={`/proposals/${ag.proposal.id}`} className="hover:underline">{ag.proposal.number}</Link></>}</>}
         actions={<div className="flex flex-wrap items-center gap-2"><AgreementBadge status={ag.status} />
-          <Button onClick={() => { setPdfError(null); downloadFile(`/agreements/${id}/versions/${n}/pdf`, `${ag.number}-v${n}.pdf`).catch(setPdfError); }}><Download size={16} aria-hidden="true" />PDF</Button>
+          <Button onClick={() => setPreviewing(true)}><FileText size={16} aria-hidden="true" />Preview PDF</Button>
           {canVoid && <Button variant="danger" onClick={() => setVoiding(true)}>Void</Button>}</div>} />
-      <ErrorNote error={pdfError} />
+      {previewing && <PdfPreview title={`Preview: ${ag.number}, version ${n}`} flush={v?.status === 'DRAFT' ? () => flush.current?.() ?? Promise.resolve(true) : null} load={() => fetchFile(`/agreements/${id}/versions/${n}/pdf`, `${ag.number}-v${n}.pdf`)} onClose={() => setPreviewing(false)}
+        note={v?.status === 'DRAFT' ? 'This is what signers will see once you send it.' : undefined} />}
       {ag.status === 'VOIDED' && ag.voidReason && <p className="rounded-[18px] px-4 py-3 text-sm bg-lilac-50 text-lilac-ink">Voided: {ag.voidReason}</p>}
       {ag.status === 'EXPIRED' && <p className="rounded-[18px] px-4 py-3 text-sm bg-amber-50 text-amber-ink">The signing deadline ({ag.expiresAt && fmtDate(ag.expiresAt)}) has passed. No more signatures can be recorded on this agreement.</p>}
 
-      {!v ? <Spinner /> : v.status === 'DRAFT' ? <DraftEditor key={v.id} agreementId={id} clientId={ag.client.id} version={v} onChanged={refresh} /> : (
+      {!v ? <Spinner /> : v.status === 'DRAFT' ? <DraftEditor key={v.id} flush={flush} agreementId={id} clientId={ag.client.id} version={v} onChanged={refresh} /> : (
         <div className="flex flex-wrap items-start gap-6">
           <div className="flex min-w-0 flex-[999_1_520px] flex-col gap-6">
             <div className="flex flex-wrap items-center gap-2"><LockedBadge>Locked since {v.sentAt ? fmtDate(v.sentAt) : 'sending'}</LockedBadge>
@@ -107,7 +110,7 @@ export default function AgreementPage() {
 interface Clause { heading: string; body: string }
 interface SignerRow { role: Signer['role']; name: string; email: string; signingOrder: number }
 
-function DraftEditor({ agreementId, clientId, version: v, onChanged }: { agreementId: string; clientId: string; version: AgreementVersion; onChanged: () => void }) {
+function DraftEditor({ flush, agreementId, clientId, version: v, onChanged }: { flush: React.MutableRefObject<Flush | null>; agreementId: string; clientId: string; version: AgreementVersion; onChanged: () => void }) {
   const [clauses, setClauses] = useState<Clause[]>(v.clauses.map((c) => ({ heading: c.heading, body: c.body })));
   const [signers, setSigners] = useState<SignerRow[]>(v.signers.map((s) => ({ role: s.role, name: s.name, email: s.email, signingOrder: s.signingOrder })));
   const [confirm, setConfirm] = useState(false);
@@ -118,6 +121,7 @@ function DraftEditor({ agreementId, clientId, version: v, onChanged }: { agreeme
   const save = useMutation({ mutationFn: (body: string) => api(`/agreements/${agreementId}/versions/${v.versionNumber}`, { method: 'PUT', body: JSON.parse(body) }), onSuccess: (_, body) => { setSaved(body); onChanged(); } });
   const current = JSON.stringify(payload);
   useAutosave(current, saved, save.mutate, { pending: save.isPending, enabled: !confirm && !blankIn(payload, AUTOSAVE_REQUIRED) });
+  useFlushInto(flush, current, saved, save.mutateAsync, blankIn(payload, AUTOSAVE_REQUIRED));
   const send = useMutation({
     mutationFn: async () => { await api(`/agreements/${agreementId}/versions/${v.versionNumber}`, { method: 'PUT', body: payload }); return api(`/agreements/${agreementId}/versions/${v.versionNumber}/send`, { method: 'POST' }); },
     onSuccess: () => { setConfirm(false); onChanged(); },

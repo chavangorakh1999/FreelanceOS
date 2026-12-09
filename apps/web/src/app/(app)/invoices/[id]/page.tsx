@@ -1,20 +1,21 @@
 'use client';
 
 import type { Profile } from '@/components/business-profile';
-import { blankIn, useAutosave, useUnsavedChanges } from '@/lib/unsaved';
+import { blankIn, Flush, useAutosave, useFlushInto, useUnsavedChanges } from '@/lib/unsaved';
+import { PdfPreview } from '@/components/pdf-preview';
 import { SaveState } from '@/components/save-state';
 import { WhoSees } from '@/components/who-sees';
 import { Crumbs } from '@/components/crumbs';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { calculateInvoice, formatMoney, parseMoney } from '@freelanceos/shared';
-import { Download, Eye, Lock, Plus, Trash2 } from 'lucide-react';
+import { Eye, FileText, Lock, Plus, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { RecordPaymentDialog } from '@/components/finance/record-payment';
 import { InvoiceBadge } from '@/components/status';
 import { Badge, Button, Card, Dialog, ErrorNote, Field, Input, PageHeader, Select, Spinner, Stat, Table, Td, Textarea, Th } from '@/components/ui';
-import { api, ApiError, AuditEvent, downloadFile, InvoiceDetail, unlessNotFound } from '@/lib/api';
+import { api, ApiError, AuditEvent, fetchFile, InvoiceDetail, unlessNotFound } from '@/lib/api';
 import { describeAction, fmtDate, fmtDateTime, fmtMoney, trimDecimal } from '@/lib/format';
 
 /** Fields the server requires: autosave waits while any is blank. */
@@ -32,7 +33,8 @@ export default function InvoicePage() {
   const q = useQuery({ queryKey: ['invoice', id], queryFn: () => api<InvoiceDetail>(`/invoices/${id}`) });
   const activity = useQuery({ queryKey: ['invoice', id, 'activity'], queryFn: () => api<{ items: AuditEvent[] }>('/activity', { query: { targetType: 'invoice', targetId: id, limit: 30 } }), enabled: q.data?.stored !== 'DRAFT' });
   const [dialog, setDialog] = useState<null | 'issue' | 'void' | 'credit' | 'pay' | 'share'>(null);
-  const [pdfError, setPdfError] = useState<unknown>(null);
+  const [previewing, setPreviewing] = useState(false);
+  const flush = useRef<Flush | null>(null);
   const profile = useQuery({ queryKey: ['workspace-profile'], queryFn: () => api<Profile>('/workspace/profile') });
   const refresh = () => { for (const k of ['invoice', 'invoices', 'payments', 'finance', 'dashboard']) void qc.invalidateQueries({ queryKey: [k] }); setDialog(null); };
   const share = useMutation({ mutationFn: () => api(`/invoices/${id}/share`, { method: 'POST' }), onSuccess: refresh });
@@ -53,18 +55,20 @@ export default function InvoicePage() {
         actions={<div className="flex flex-wrap items-center gap-2">
           <InvoiceBadge status={inv.status} />
           {!draft && <Badge icon={<Lock size={14} aria-hidden="true" />}>Issued, locked</Badge>}
-          {!draft && <Button onClick={() => { setPdfError(null); downloadFile(`/invoices/${id}/pdf`, `${inv.number}.pdf`).catch(setPdfError); }}><Download size={16} aria-hidden="true" />PDF</Button>}
+          <Button onClick={() => setPreviewing(true)}><FileText size={16} aria-hidden="true" />Preview PDF</Button>
           {inv.stored === 'ISSUED' && inv.visibility === 'INTERNAL' && <Button onClick={() => setDialog('share')}>Share with client</Button>}
           {open && <Button variant="primary" onClick={() => setDialog('pay')}>Record payment</Button>}
           {inv.stored === 'ISSUED' && <Select aria-label="More actions" value="" className="w-40" onChange={(e) => { if (e.target.value) setDialog(e.target.value as 'credit' | 'void'); }}>
             <option value="">More…</option>{open && <option value="credit">Issue credit note</option>}<option value="void">Void invoice</option></Select>}
         </div>} />
-      <ErrorNote error={pdfError ?? share.error} />
+      <ErrorNote error={share.error} />
+      {previewing && <PdfPreview title={draft ? 'Preview: draft invoice' : `Preview: ${inv.number}`} flush={draft ? () => flush.current?.() ?? Promise.resolve(true) : null} load={() => fetchFile(`/invoices/${id}/pdf`, `${inv.number ?? 'draft-invoice'}.pdf`)} onClose={() => setPreviewing(false)}
+        note={draft ? 'This is how the invoice will look. It is marked DRAFT and gets its number when you issue it.' : undefined} />}
       {inv.stored === 'VOID' && <p className="rounded-[18px] px-4 py-3 text-sm bg-lilac-50 text-lilac-ink">Voided{inv.voidReason ? `: ${inv.voidReason}` : ''}. The number {inv.number} is kept and will not be reused.</p>}
 
       {draft && profile.data && !profile.data.complete && (
         <p role="status" className="rounded-[18px] px-4 py-3 text-[13px] bg-amber-50 text-amber-ink">Your business profile is incomplete, so this invoice would go out without your address, tax ID or how to pay. <Link href="/settings" className="font-medium underline">Complete it in Settings</Link> before issuing.</p>)}
-      {draft ? <DraftEditor key={inv.id} invoice={inv} onSaved={refresh} onIssue={() => setDialog('issue')} onDeleted={() => router.replace('/finance?tab=invoices')} /> : (
+      {draft ? <DraftEditor key={inv.id} flush={flush} invoice={inv} onSaved={refresh} onIssue={() => setDialog('issue')} onDeleted={() => router.replace('/finance?tab=invoices')} /> : (
         <>
           <section aria-label="Balance" className="grid grid-cols-[repeat(auto-fit,minmax(210px,1fr))] gap-4">
             <Stat label="Invoice total" value={fmtMoney(inv.balance.total)} />
@@ -165,7 +169,7 @@ export default function InvoicePage() {
 interface Line { description: string; quantity: string; unitLabel: string; unitRate: string; discountPct: string; taxPct: string }
 const pctToBps = (s: string) => Math.min(10000, Math.max(0, Math.round(Number(s || '0') * 100)));
 
-function DraftEditor({ invoice: inv, onSaved, onIssue, onDeleted }: { invoice: InvoiceDetail; onSaved: () => void; onIssue: () => void; onDeleted: () => void }) {
+function DraftEditor({ flush, invoice: inv, onSaved, onIssue, onDeleted }: { flush: React.MutableRefObject<Flush | null>; invoice: InvoiceDetail; onSaved: () => void; onIssue: () => void; onDeleted: () => void }) {
   const [currency] = useState(inv.currency);
   const [terms, setTerms] = useState(String(inv.paymentTermsDays));
   const [notes, setNotes] = useState(inv.notes ?? '');
@@ -184,6 +188,7 @@ function DraftEditor({ invoice: inv, onSaved, onIssue, onDeleted }: { invoice: I
   const save = useMutation({ mutationFn: (body: string) => api(`/invoices/${inv.id}`, { method: 'PUT', body: JSON.parse(body) }), onSuccess: (_, body) => { setSaved(body); onSaved(); } });
   const current = JSON.stringify(payload);
   useAutosave(current, saved, save.mutate, { pending: save.isPending, enabled: !blankIn(payload, AUTOSAVE_REQUIRED) });
+  useFlushInto(flush, current, saved, save.mutateAsync, blankIn(payload, AUTOSAVE_REQUIRED));
   const del = useMutation({ mutationFn: () => api(`/invoices/${inv.id}`, { method: 'DELETE' }), onSuccess: onDeleted });
   const upd = (i: number, patch: Partial<Line>) => setLines((a) => a.map((x, k) => (k === i ? { ...x, ...patch } : x)));
 

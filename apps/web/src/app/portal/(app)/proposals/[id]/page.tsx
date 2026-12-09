@@ -2,15 +2,15 @@
 
 import { unlessNotFound } from '@/lib/api';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
+import { PdfPreviewButton } from '@/components/pdf-preview';
 import { CommentsPanel } from '@/components/comments';
 import { ProposalBadge } from '@/components/status';
 import { Badge, Button, Card, Dialog, ErrorNote, Field, PageHeader, Spinner, Textarea } from '@/components/ui';
 import { fmtDate, fmtDateTime, fmtMoney } from '@/lib/format';
-import { CommentItem, papi, portalDownload, PProposalDetail } from '@/lib/portal-api';
+import { CommentItem, papi, portalFetchFile, PProposalDetail } from '@/lib/portal-api';
 
 type Decision = 'ACCEPTED' | 'REJECTED' | 'CHANGES_REQUESTED';
 const COPY: Record<Decision, { title: string; confirm: string; body: string; noteLabel: string; needNote: boolean }> = {
@@ -41,7 +41,7 @@ export default function PortalProposalPage() {
       <nav aria-label="Breadcrumb" className="-mb-3 text-[13px] text-muted"><Link href="/portal/proposals" className="hover:underline">Proposals</Link></nav>
       <PageHeader title={p.title} subtitle={`${p.number}, version ${v.versionNumber}${v.validUntil ? `, valid until ${fmtDate(v.validUntil)}` : ''}`}
         actions={<div className="flex flex-wrap items-center gap-2">{v.expired ? <Badge tone="warn">Expired</Badge> : <ProposalBadge status={v.status} />}
-          <Button onClick={() => void portalDownload(`/portal/proposals/${id}/pdf?version=${v.versionNumber}`, `${p.number}.pdf`)}><Download size={16} aria-hidden="true" />PDF</Button></div>} />
+          <PdfPreviewButton title={`Preview: ${p.number}`} load={() => portalFetchFile(`/portal/proposals/${id}/pdf?version=${v.versionNumber}`, `${p.number}.pdf`)} /></div>} />
 
       {p.canDecide && (
         <Card className="flex flex-wrap items-center justify-between gap-4 border-accent/30 bg-accent-soft/40 p-5">

@@ -1,4 +1,4 @@
-import { ApiError, MoneyJson } from './api';
+import { ApiError, MoneyJson, saveBlob } from './api';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
 
@@ -67,16 +67,18 @@ export async function portalBlobUrl(path: string): Promise<string> {
   return URL.createObjectURL(await res.blob());
 }
 
-export async function portalDownload(path: string, fallbackName: string): Promise<void> {
+export async function portalFetchFile(path: string, fallbackName: string): Promise<{ blob: Blob; name: string }> {
   const send = () => fetch(`${API_URL}${path}`, { credentials: 'include', headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {} });
   let res = await send();
   if (res.status === 401 && (await refreshPortal())) res = await send();
   if (!res.ok) throw new ApiError(res.status, 'HTTP_ERROR', 'Download failed');
   const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? fallbackName;
-  const url = URL.createObjectURL(await res.blob());
-  const a = Object.assign(document.createElement('a'), { href: url, download: name });
-  document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  return { blob: await res.blob(), name };
+}
+
+export async function portalDownload(path: string, fallbackName: string): Promise<void> {
+  const { blob, name } = await portalFetchFile(path, fallbackName);
+  saveBlob(blob, name);
 }
 
 // ───────── response types ─────────

@@ -166,10 +166,12 @@ const future = (d = 30) => new Date(Date.now() + d * 86400000).toISOString().sli
   await portal.reload();
   await portal.getByRole('link', { name: /outstanding/ }).click();
   await portal.getByText('Balance due').waitFor();
-  const [dl] = await Promise.all([portal.waitForEvent('download'), portal.getByRole('button', { name: 'PDF' }).click()]);
+  await portal.getByRole('button', { name: 'Preview PDF' }).click(); const ppv = portal.locator('dialog[open]'); await ppv.getByText(/^Preview: INV/).waitFor();
+  const [dl] = await Promise.all([portal.waitForEvent('download'), ppv.getByRole('button', { name: 'Download PDF' }).click()]);
   if (!dl.suggestedFilename().endsWith('.pdf')) throw new Error('bad pdf name');
+  await portal.keyboard.press('Escape'); await ppv.waitFor({ state: 'detached' });
   await portal.screenshot({ path: `${shots}/09-portal-invoice.png`, fullPage: true });
-  step('shared invoice appears and downloads as a PDF');
+  step('shared invoice appears, previews and downloads as a PDF');
 
   // ───── notifications on the client side ─────
   await portal.goto(`${WEB}/portal/notifications`);

@@ -1,21 +1,22 @@
 'use client';
 
-import { blankIn, useAutosave, useUnsavedChanges } from '@/lib/unsaved';
+import { blankIn, Flush, useAutosave, useFlushInto, useUnsavedChanges } from '@/lib/unsaved';
+import { PdfPreview } from '@/components/pdf-preview';
 import { SaveState } from '@/components/save-state';
 import { WhoSees } from '@/components/who-sees';
 import { Crumbs } from '@/components/crumbs';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { calculateInvoice, formatMoney, hasPlaceholder, parseMoney, placeholderTitles } from '@freelanceos/shared';
-import { Calculator, ChevronDown, ChevronUp, Download, FilePlus2, Plus, Trash2 } from 'lucide-react';
+import { Calculator, ChevronDown, ChevronUp, FilePlus2, FileText, Plus, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { CommentsPanel } from '@/components/comments';
 import { LinkedRecords } from '@/components/linked-records';
 import { AgreementBadge, LockedBadge, ProjectBadge, ProposalBadge } from '@/components/status';
 import { Badge, Button, Card, Dialog, ErrorNote, Field, Input, PageHeader, Select, Spinner, Table, Td, Textarea, Th, btnPrimary, btnSecondary } from '@/components/ui';
 import { ConvertCurrencyDialog } from '@/components/finance/convert-currency';
-import { api, ApiError, downloadFile, ProposalDetail, ProposalVersion, unlessNotFound } from '@/lib/api';
+import { api, ApiError, fetchFile, ProposalDetail, ProposalVersion, unlessNotFound } from '@/lib/api';
 import { fmtDate, fmtDateTime, fmtMoney, trimDecimal } from '@/lib/format';
 import type { CommentItem } from '@/lib/portal-api';
 
@@ -35,7 +36,8 @@ export default function ProposalPage() {
   const n = picked ?? detail.data?.versions[0]?.versionNumber ?? 1;
   const version = useQuery({ queryKey: ['proposal', id, 'v', n], queryFn: () => api<ProposalVersion>(`/proposals/${id}/versions/${n}`), enabled: !!detail.data });
   const [deciding, setDeciding] = useState(false);
-  const [pdfError, setPdfError] = useState<unknown>(null);
+  const [previewing, setPreviewing] = useState(false);
+  const flush = useRef<Flush | null>(null);
   const [savingTemplate, setSavingTemplate] = useState(false);
   const router = useRouter();
   const draftAgreement = useMutation({ mutationFn: () => api<{ id: string }>('/agreements', { body: { proposalId: id } }), onSuccess: (a) => router.push(`/agreements/${a.id}`) });
@@ -57,13 +59,15 @@ export default function ProposalPage() {
       <Crumbs items={p.project ? [{ label: 'Projects', href: '/projects' }, { label: p.project.name, href: `/projects/${p.project.id}?tab=proposals` }, { label: p.number }] : [{ label: 'Proposals', href: '/proposals' }, { label: p.number }]} />
       <PageHeader title={p.title} subtitle={`${p.number}, ${p.client.name}${p.engagement ? `, ${p.engagement.title}` : ''}`}
         actions={<div className="flex flex-wrap items-center gap-2">{v?.status === 'DRAFT' && <ProposalBadge status={p.status} />}
-          <Button onClick={() => { setPdfError(null); downloadFile(`/proposals/${id}/versions/${n}/pdf`, `${p.number}-v${n}.pdf`).catch(setPdfError); }}><Download size={16} aria-hidden="true" />PDF</Button></div>} />
-      <ErrorNote error={pdfError ?? newVersion.error ?? duplicate.error ?? draftAgreement.error} />
+          <Button onClick={() => setPreviewing(true)}><FileText size={16} aria-hidden="true" />Preview PDF</Button></div>} />
+      <ErrorNote error={newVersion.error ?? duplicate.error ?? draftAgreement.error} />
+      {previewing && <PdfPreview title={`Preview: ${p.number}, version ${n}`} flush={v?.status === 'DRAFT' ? () => flush.current?.() ?? Promise.resolve(true) : null} load={() => fetchFile(`/proposals/${id}/versions/${n}/pdf`, `${p.number}-v${n}.pdf`)} onClose={() => setPreviewing(false)}
+        note={v?.status === 'DRAFT' ? 'This is what the client will see once you share it. Drafts are marked DRAFT.' : undefined} />}
 
       <div className="flex flex-wrap items-start gap-6">
         <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-6">
           {version.isLoading || !v ? <Spinner /> : v.status === 'DRAFT'
-            ? <DraftEditor key={v.id} proposalId={id} clientId={p.client.id} version={v} onChanged={refresh} />
+            ? <DraftEditor key={v.id} flush={flush} proposalId={id} clientId={p.client.id} version={v} onChanged={refresh} />
             : <VersionView version={v} />}
         </div>
 
@@ -171,7 +175,7 @@ interface Term { label: string; kind: string; percent: string; dueInDays: string
 const pctToBps = (s: string) => Math.min(10000, Math.max(0, Math.round(Number(s || '0') * 100)));
 const bpsToPct = (b: number | null) => (b == null ? '' : String(b / 100));
 
-function DraftEditor({ proposalId, clientId, version: v, onChanged }: { proposalId: string; clientId: string; version: ProposalVersion; onChanged: () => void }) {
+function DraftEditor({ flush, proposalId, clientId, version: v, onChanged }: { flush: React.MutableRefObject<Flush | null>; proposalId: string; clientId: string; version: ProposalVersion; onChanged: () => void }) {
   const profile = useQuery({ queryKey: ['workspace-profile'], queryFn: () => api<{ defaultTaxBps: number }>('/workspace/profile') });
   const qc = useQueryClient();
   const [pricingModel, setPricingModel] = useState(v.pricingModel);
@@ -211,6 +215,7 @@ function DraftEditor({ proposalId, clientId, version: v, onChanged }: { proposal
   });
   const current = JSON.stringify(payload);
   useAutosave(current, saved, save.mutate, { pending: save.isPending, enabled: !sharing && !blankIn(payload, AUTOSAVE_REQUIRED) });
+  useFlushInto(flush, current, saved, save.mutateAsync, blankIn(payload, AUTOSAVE_REQUIRED));
   // Nobody at the client can see proposals yet? Sharing invites the primary contact in the same step.
   const portal = useQuery({ queryKey: ['client-portal', clientId], queryFn: () => api<{ contacts: { contactId: string; name: string; email: string | null; isPrimary: boolean; membership: { status: string } | null; invitation: { status: string } | null }[] }>(`/clients/${clientId}/portal`) });
   const reachable = portal.data?.contacts.some((c) => c.membership?.status === 'ACTIVE' || c.invitation?.status === 'PENDING');
