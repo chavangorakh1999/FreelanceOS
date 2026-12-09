@@ -191,7 +191,7 @@ export const FilterSelect = ({ label, className, ...p }: React.SelectHTMLAttribu
 );
 
 /** Native <dialog>: focus trap, Escape to close, and inert background come from the browser. */
-export function Dialog({ open, onClose, title, children, footer, wide }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode; footer?: React.ReactNode; wide?: boolean | 'xl' }) {
+export function Dialog({ open, onClose, title, children, footer, wide, locked }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode; footer?: React.ReactNode; wide?: boolean | 'xl'; /** Escape and outside clicks do nothing (work in progress would be lost). */ locked?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
@@ -200,13 +200,13 @@ export function Dialog({ open, onClose, title, children, footer, wide }: { open:
     if (!open && d.open) d.close();
   }, [open]);
   return (
-    <dialog ref={ref} onClose={onClose} onClick={(e) => { if (e.target === ref.current) onClose(); }}
+    <dialog ref={ref} onClose={onClose} onCancel={(e) => { if (locked) e.preventDefault(); }} onClick={(e) => { if (e.target === ref.current && !locked) onClose(); }}
       className={`m-auto ${wide === 'xl' ? 'w-[min(1040px,calc(100vw-32px))]' : wide ? 'w-[min(760px,calc(100vw-32px))]' : 'w-[min(520px,calc(100vw-32px))]'} rounded-card border-0 bg-card p-0 text-ink shadow-pop`}>
       {open && (
         <div className={`flex flex-col ${wide === 'xl' ? 'h-[92vh]' : 'max-h-[85vh]'}`}>
           <div className="flex items-center justify-between gap-3 px-6 pb-2 pt-5">
             <h2 className="text-[20px] font-semibold tracking-[-0.02em]">{title}</h2>
-            <IconButton label="Close" onClick={onClose} className="size-9"><X aria-hidden="true" size={18} strokeWidth={2} /></IconButton>
+            <IconButton label="Close" onClick={onClose} disabled={locked} className="size-9"><X aria-hidden="true" size={18} strokeWidth={2} /></IconButton>
           </div>
           <div className={`overflow-y-auto px-6 py-4 ${wide === 'xl' ? 'flex min-h-0 flex-1 flex-col' : ''}`}>{children}</div>
           {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-line px-6 py-4">{footer}</div>}

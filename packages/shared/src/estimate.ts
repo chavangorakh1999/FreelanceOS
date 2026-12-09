@@ -145,6 +145,8 @@ export interface EstimateLineInput {
   qty: number;
   /** Your own hours per unit; replaces the researched figure. */
   hoursEach?: number;
+  /** The phase your own line belongs to (catalogue items carry theirs); decides its delivery phase. */
+  group?: EstimateGroup;
 }
 export type EstimateDiscount =
   | { kind: 'none' }
@@ -190,7 +192,7 @@ function hoursFor(input: EstimateInput, basis: HourBasis) {
     if (l.itemId && !item) throw new Error(`Unknown estimate item: ${l.itemId}`);
     const researched = l.hoursEach === undefined && !!item;
     const each = (l.hoursEach ?? (item ? pick(item, basis) : 0)) * (item?.mobileClient ? factor : 1);
-    return { itemId: item?.id, group: item?.group, name: l.name?.trim() || item?.name || 'Custom work', qty: l.qty, unit: item?.unit, hoursEach: hoursOf(halfHours(each)), hours: hoursOf(halfHours(each) * Math.round(l.qty)), researched, low: item?.low, high: item?.high };
+    return { itemId: item?.id, group: item?.group ?? l.group, name: l.name?.trim() || item?.name || 'Custom work', qty: l.qty, unit: item?.unit, hoursEach: hoursOf(halfHours(each)), hours: hoursOf(halfHours(each) * Math.round(l.qty)), researched, low: item?.low, high: item?.high };
   });
   const build = lines.reduce((s, l) => s + halfHours(l.hours), 0);
   const qa = Math.round((build * input.qaBps) / 10_000);

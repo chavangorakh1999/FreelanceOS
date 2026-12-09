@@ -1,7 +1,7 @@
 'use client';
 
 import {
-  Activity, Bell, CalendarDays, ChevronsUpDown, FolderKanban, Funnel, Home, LogOut, Menu,
+  Activity, Bell, CalendarDays, ChevronsUpDown, FolderKanban, Funnel, Home, LogOut, Menu, Mic,
   PanelLeftClose, PanelLeftOpen, Plus, Receipt, Settings, X, type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -27,6 +27,7 @@ const MENU: Item[] = [
   { label: 'Notifications', href: '/notifications', icon: Bell },
   { label: 'Leads', href: '/engagements', icon: Funnel },
   { label: 'Projects', href: '/projects', icon: FolderKanban },
+  { label: 'Meetings', href: '/meetings', icon: Mic },
   { label: 'Calendar', href: '/calendar', icon: CalendarDays },
   { label: 'Finance', href: '/finance', icon: Receipt },
   { label: 'Activity', href: '/activity', icon: Activity },
