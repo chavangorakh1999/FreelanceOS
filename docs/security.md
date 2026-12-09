@@ -56,7 +56,12 @@ writing). A route added later is covered without anyone remembering to add a tes
 
 `pnpm audit --prod` reported one high advisory (`deepmerge-ts`, reached only through Prisma's command-line config loader). It is pinned to
 the patched major with a pnpm override; Prisma validate, generate and migrate were re-run and pass. The audit also caught `compression` 1.8.1 (added in this phase,
-denial of service), upgraded to 1.8.2. Current result: no known vulnerabilities. CI now fails on any high or critical advisory.
+denial of service), upgraded to 1.8.2. Current result: no known vulnerabilities. The CI workflow (`.github/workflows/ci.yml`) fails on any high or critical
+advisory, but it is currently disabled in GitHub Actions, so run `pnpm audit --prod --audit-level high` yourself before a release.
+
+Meeting recordings and transcripts are client data sent to two processors (ElevenLabs for transcription, Anthropic for drafts)
+only when their keys are set. The app asks the user to confirm everyone agreed to the recording, treats the transcript as data
+rather than instructions in the prompt, validates the model's output against a schema, and keeps every draft editable for review.
 
 ## Known gaps (accepted for launch, tracked)
 
