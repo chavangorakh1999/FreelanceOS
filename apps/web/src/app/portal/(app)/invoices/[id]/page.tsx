@@ -3,12 +3,12 @@
 import { unlessNotFound } from '@/lib/api';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { Download } from 'lucide-react';
+import { PdfPreviewButton } from '@/components/pdf-preview';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { Badge, Button, Card, ErrorNote, Field, Input, PageHeader, Spinner } from '@/components/ui';
 import { fmtDate, fmtMoney } from '@/lib/format';
-import { papi, portalDownload, PInvoiceDetail } from '@/lib/portal-api';
+import { papi, portalFetchFile, PInvoiceDetail } from '@/lib/portal-api';
 
 const Party = ({ title, p }: { title: string; p: { name: string | null; taxId: string | null; address: string | null } }) => (
   <div className="min-w-0"><h3 className="mb-1 text-[13px] font-medium text-muted">{title}</h3><div className="font-medium">{p.name}</div>{p.address && <div className="whitespace-pre-wrap text-ink-2">{p.address}</div>}{p.taxId && <div className="text-[13px] text-muted">Tax ID {p.taxId}</div>}</div>
@@ -28,7 +28,7 @@ export default function PortalInvoicePage() {
       <nav aria-label="Breadcrumb" className="-mb-3 text-[13px] text-muted"><Link href="/portal/invoices" className="hover:underline">Invoices</Link></nav>
       <PageHeader title={`Invoice ${i.number}`} subtitle={`${i.issueDate ? `Issued ${fmtDate(i.issueDate)}` : ''}${i.dueDate ? `, due ${fmtDate(i.dueDate)}` : ''}`}
         actions={<div className="flex flex-wrap items-center gap-2">{i.status === 'VOID' ? <Badge>Void</Badge> : outstanding ? <Badge tone="info">{fmtMoney(i.balance.outstanding)} outstanding</Badge> : <Badge tone="success">Paid</Badge>}
-          <Button onClick={() => void portalDownload(`/portal/invoices/${id}/pdf`, `${i.number}.pdf`)}><Download size={16} aria-hidden="true" />PDF</Button></div>} />
+          <PdfPreviewButton title={`Preview: ${i.number}`} load={() => portalFetchFile(`/portal/invoices/${id}/pdf`, `${i.number}.pdf`)} /></div>} />
 
       <PaymentReturn invoiceId={id} />
       {outstanding && (i.pay || i.online) && <PayCard invoiceId={id} number={i.number} amount={fmtMoney(i.balance.outstanding)} pay={i.pay} online={i.online} />}

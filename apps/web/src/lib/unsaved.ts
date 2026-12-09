@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { type MutableRefObject, useEffect, useRef } from 'react';
 
 export const UNSAVED_MESSAGE = 'You have unsaved changes. Leave this page and lose them?';
 
@@ -45,4 +45,16 @@ export function blankIn(value: unknown, keys: string[]): boolean {
   if (Array.isArray(value)) return value.some((v) => blankIn(v, keys));
   if (value && typeof value === 'object') return Object.entries(value).some(([k, v]) => (keys.includes(k) && typeof v === 'string' && v.trim() === '') || blankIn(v, keys));
   return false;
+}
+
+/** Saves a draft's pending edits now (true), or reports they can't be saved yet because a required field is blank (false). */
+export type Flush = () => Promise<boolean>;
+
+/** Lets something outside a draft editor (the PDF preview) save its edits first, so the preview matches the screen. */
+export function useFlushInto(ref: MutableRefObject<Flush | null> | undefined, current: string, saved: string, save: (body: string) => Promise<unknown>, blank: boolean) {
+  useEffect(() => {
+    if (!ref) return;
+    ref.current = async () => { if (current === saved) return true; if (blank) return false; await save(current); return true; };
+    return () => { ref.current = null; };
+  });
 }

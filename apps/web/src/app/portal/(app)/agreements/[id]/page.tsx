@@ -2,16 +2,17 @@
 
 import { unlessNotFound } from '@/lib/api';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, Download, Hourglass } from 'lucide-react';
+import { CheckCircle2, Hourglass } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { PdfPreviewButton } from '@/components/pdf-preview';
 import { SignatureImage } from '@/components/signature-image';
 import { SignaturePad, SignatureValue } from '@/components/signature-pad';
 import { AgreementBadge } from '@/components/status';
 import { Badge, Button, Card, Dialog, ErrorNote, Field, Input, PageHeader, Spinner, Textarea } from '@/components/ui';
 import { fmtDate, fmtDateTime } from '@/lib/format';
-import { papi, PAgreementDetail, portalBlobUrl, portalDownload } from '@/lib/portal-api';
+import { papi, PAgreementDetail, portalBlobUrl, portalFetchFile } from '@/lib/portal-api';
 
 export default function PortalAgreementPage() {
   const { id } = useParams<{ id: string }>();
@@ -40,7 +41,7 @@ export default function PortalAgreementPage() {
       <title>{`${a.title}, Client portal`}</title>
       <nav aria-label="Breadcrumb" className="-mb-3 text-[13px] text-muted"><Link href="/portal/agreements" className="hover:underline">Agreements</Link></nav>
       <PageHeader title={a.title} subtitle={`${a.number}${a.expiresAt ? `, sign by ${fmtDate(a.expiresAt)}` : ''}`}
-        actions={<div className="flex flex-wrap items-center gap-2"><AgreementBadge status={a.status} /><Button onClick={() => void portalDownload(`/portal/agreements/${id}/pdf`, `${a.number}.pdf`)}><Download size={16} aria-hidden="true" />PDF</Button></div>} />
+        actions={<div className="flex flex-wrap items-center gap-2"><AgreementBadge status={a.status} /><PdfPreviewButton title={`Preview: ${a.number}`} load={() => portalFetchFile(`/portal/agreements/${id}/pdf`, `${a.number}.pdf`)} /></div>} />
 
       {a.canSign && (
         <Card className="flex flex-col gap-4 border-accent/30 bg-accent-soft/40 p-5 sm:p-6" aria-labelledby="sign-h">

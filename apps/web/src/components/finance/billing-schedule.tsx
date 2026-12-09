@@ -6,7 +6,8 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { WhoSees } from '@/components/who-sees';
 import { Badge, Button, Card, CardHead, Dialog, ErrorNote, Spinner, Table, Td, Th } from '@/components/ui';
-import { api, ScheduleRow } from '@/lib/api';
+import { api, fetchFile, ScheduleRow } from '@/lib/api';
+import { PdfPreviewButton } from '@/components/pdf-preview';
 import { fmtMoney } from '@/lib/format';
 
 /**
@@ -87,6 +88,7 @@ function ReleaseDialog({ row, clientId, projectId, onClose, onDone }: { row: Sch
         This issues the draft for <strong>{fmtMoney(row.invoice!.total)}</strong> dated today: it gets the next invoice number and is locked.
         To change lines or dates first, <Link className="text-lilac-ink underline" href={`/invoices/${id}`}>open the draft</Link>.
       </p>
+      <div className="mb-4"><PdfPreviewButton title={`Preview: ${row.label}`} load={() => fetchFile(`/invoices/${id}/pdf`, 'draft-invoice.pdf')} note="It is marked DRAFT here and gets its number when you release it." /></div>
       <WhoSees clientId={clientId} projectIds={[projectId]} what="the invoice once sent" />
       <div className="mt-3"><ErrorNote error={m.error} /></div>
     </Dialog>

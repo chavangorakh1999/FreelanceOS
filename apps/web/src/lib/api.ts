@@ -127,7 +127,8 @@ export async function fetchBlobUrl(path: string): Promise<string> {
 }
 
 /** Download a protected file. The access token lives in memory, so a plain <a href> cannot carry it. */
-export async function downloadFile(path: string, fallbackName: string): Promise<void> {
+/** Fetches a generated file (a PDF) with the session, without saving it: for previews. */
+export async function fetchFile(path: string, fallbackName: string): Promise<{ blob: Blob; name: string }> {
   const send = () => fetch(`${API_URL}${path}`, { credentials: 'include', headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {} });
   let res = await send();
   if (res.status === 401 && (await refreshSession())) res = await send();
@@ -136,10 +137,20 @@ export async function downloadFile(path: string, fallbackName: string): Promise<
     throw new ApiError(res.status, e?.code ?? 'HTTP_ERROR', e?.message ?? 'Download failed');
   }
   const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? fallbackName;
-  const url = URL.createObjectURL(await res.blob());
+  return { blob: await res.blob(), name };
+}
+
+/** Saves a blob the browser already holds under `name`. */
+export function saveBlob(blob: Blob, name: string): void {
+  const url = URL.createObjectURL(blob);
   const a = Object.assign(document.createElement('a'), { href: url, download: name });
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+export async function downloadFile(path: string, fallbackName: string): Promise<void> {
+  const { blob, name } = await fetchFile(path, fallbackName);
+  saveBlob(blob, name);
 }
 
 // ───────── Phase 2 types ─────────

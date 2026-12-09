@@ -112,10 +112,14 @@ async function api(method, url, body, token) {
   const sched = p.locator('[aria-labelledby=bs-h]'); await sched.waitFor();
   if (await sched.getByRole('button', { name: 'Release…' }).count()) {
     await sched.getByRole('button', { name: 'Release…' }).first().click();
-    const d = p.locator('dialog[open]'); await d.getByRole('button', { name: 'Issue only' }).click(); await d.waitFor({ state: 'detached' });
+    const d = p.locator('dialog[open]').first();
+    await d.getByRole('button', { name: 'Preview PDF' }).click();
+    const pv = p.locator('dialog[open]').filter({ hasText: 'Preview:' }); await pv.locator('iframe, :text("can’t show PDFs")').first().waitFor();
+    await pv.getByRole('button', { name: 'Close' }).last().click(); await pv.waitFor({ state: 'detached' });
+    await d.getByRole('button', { name: 'Issue only' }).click(); await d.waitFor({ state: 'detached' });
     await sched.getByText('Issued, not sent').waitFor();
     await p.getByRole('table').nth(1).getByText(/INV\//).first().waitFor();
-    ok('billing schedule releases a drafted payment, and the invoice list shows it issued');
+    ok('billing schedule previews the drafted payment as a PDF, releases it, and the invoice list shows it issued');
   } else fail('the accepted proposal should have a drafted payment waiting');
 
   // ── Finance tabs with arrow keys ──
@@ -179,6 +183,22 @@ async function api(method, url, body, token) {
   if (await p.getByLabel('Currency', { exact: true }).inputValue() !== 'USD') fail('cancel leaves the currency as it was');
   await rateBox.fill('45');
   ok('changing currency converts the rate at an editable exchange rate, keeps the numbers, or cancels');
+
+  // ── PDF preview: a draft's unsaved edits are saved first, the preview shows the file, Download saves that file ──
+  const draftInv = await call('POST', '/invoices', { clientId: ids.client, currency: 'INR', paymentTermsDays: 15, lines: [{ description: 'Discovery workshop', quantity: '1', unitRate: '25000', taxBps: 1800 }] });
+  await p.goto(`${WEB}/invoices/${draftInv.id}`); const line1 = p.getByLabel('Line 1 description'); await line1.waitFor();
+  await line1.fill('Discovery workshop, two days'); await p.getByRole('button', { name: 'Preview PDF' }).click(); // before autosave fires
+  let pv = p.locator('dialog[open]'); await pv.getByText('Preview: draft invoice').waitFor();
+  await pv.getByText(/marked DRAFT/).waitFor(); await pv.locator('iframe, :text("can’t show PDFs")').first().waitFor();
+  if ((await call('GET', `/invoices/${draftInv.id}`)).lines[0].description !== 'Discovery workshop, two days') fail('opening the preview should save the edit first');
+  const [pdl] = await Promise.all([p.waitForEvent('download'), pv.getByRole('button', { name: 'Download PDF' }).click()]);
+  const bytes = require('fs').readFileSync(await pdl.path());
+  if (bytes.subarray(0, 5).toString() !== '%PDF-' || !pdl.suggestedFilename().startsWith('draft-')) fail('Download PDF saves the previewed PDF, got ' + pdl.suggestedFilename());
+  await p.keyboard.press('Escape'); await pv.waitFor({ state: 'detached' });
+  await p.goto(`${WEB}/proposals/${ids.proposal}`); await p.getByRole('button', { name: 'Preview PDF' }).click();
+  pv = p.locator('dialog[open]'); await pv.getByText(/^Preview: .*version/).waitFor(); await pv.locator('iframe, :text("can’t show PDFs")').first().waitFor();
+  await pv.getByRole('button', { name: 'Close' }).last().click(); await pv.waitFor({ state: 'detached' });
+  ok('Preview PDF saves a draft invoice’s pending edit, shows the PDF, downloads that same file; proposals preview too');
 
   // ── Settings: section links jump to their card ──
   await p.goto(WEB + '/settings'); await p.getByRole('navigation', { name: 'Settings sections' }).getByRole('link', { name: 'Password' }).click();
