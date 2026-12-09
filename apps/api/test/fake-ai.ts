@@ -29,8 +29,8 @@ export async function fakeAi(): Promise<FakeAi> {
       if (req.url?.startsWith('/v1/speech-to-text')) return f.stt.refuse?.test(body.toString('latin1')) ? send(400, { detail: { status: 'invalid_parameters', message: 'Unsupported combination' } }) : send(f.stt.status, f.stt.body);
       if (req.url?.startsWith('/v1/messages')) {
         if (f.claude.status && f.claude.status !== 200) return send(f.claude.status, { type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } });
-        const p = JSON.parse(body.toString()) as { model: string; system: { text: string }[] };
-        const kind = p.system[0]!.text.includes('pricing calculator') ? 'breakdown' : 'requirements';
+        const p = JSON.parse(body.toString()) as { model: string; system: string | { text: string }[] };
+        const kind = (typeof p.system === 'string' ? p.system : p.system[0]!.text).includes('pricing calculator') ? 'breakdown' : 'requirements';
         return send(200, {
           id: 'msg_fake', type: 'message', role: 'assistant', model: p.model, stop_reason: f.claude.stopReason ?? 'end_turn', stop_sequence: null,
           content: [{ type: 'thinking', thinking: '', signature: 'sig' }, { type: 'text', text: JSON.stringify(f.claude[kind]) }],

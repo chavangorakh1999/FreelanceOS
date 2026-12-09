@@ -55,7 +55,7 @@ const fake = http.createServer((req, res) => {
     if (req.url.startsWith('/v1/speech-to-text')) return setTimeout(() => send(200, STT), 1500); // long enough to see "Transcribing…"
     if (req.url.startsWith('/v1/messages')) {
       const p = JSON.parse(body.toString());
-      const answer = p.system[0].text.includes('pricing calculator') ? BREAKDOWN : REQUIREMENTS;
+      const answer = (typeof p.system === 'string' ? p.system : p.system[0].text).includes('pricing calculator') ? BREAKDOWN : REQUIREMENTS;
       return setTimeout(() => send(200, { id: 'msg_e2e', type: 'message', role: 'assistant', model: p.model, stop_reason: 'end_turn', stop_sequence: null,
         content: [{ type: 'text', text: JSON.stringify(answer) }], usage: { input_tokens: 900, output_tokens: 600 } }), 1200);
     }

@@ -100,7 +100,7 @@ const SYSTEM: Record<NoteKind, string> = { REQUIREMENTS: REQUIREMENTS_SYSTEM, PR
 const FORMAT: Record<NoteKind, Record<string, unknown>> = { REQUIREMENTS: jsonSchema(RequirementsSchema), PROPOSAL_BREAKDOWN: jsonSchema(BreakdownSchema) };
 
 /**
- * One Claude request per draft: a fixed system prompt (cached across meetings), the transcript as the user turn, and a
+ * One Claude request per draft: a fixed system prompt, the transcript as the user turn (cached, for redrafts), and a
  * JSON schema the answer must follow. The result is validated again here before it is saved.
  */
 export async function draft(client: Anthropic, model: string, d: DraftInput): Promise<DraftResult> {
@@ -113,8 +113,11 @@ export async function draft(client: Anthropic, model: string, d: DraftInput): Pr
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
       output_config: { effort: 'high', format: { type: 'json_schema', schema: FORMAT[d.kind] } },
-      system: [{ type: 'text', text: SYSTEM[d.kind], cache_control: { type: 'ephemeral' } }],
-      messages: [{ role: 'user', content: `${context}\n\n<transcript>\n${d.transcript}\n</transcript>` }],
+      system: SYSTEM[d.kind],
+      // The cache mark sits after the transcript so the whole request (instructions, schema and transcript) is cached:
+      // "Draft again" within five minutes then reads it at a tenth of the price. The instructions alone are too short
+      // to be cached.
+      messages: [{ role: 'user', content: [{ type: 'text', text: `${context}\n\n<transcript>\n${d.transcript}\n</transcript>`, cache_control: { type: 'ephemeral' } }] }],
     });
   } catch (e) {
     if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) throw new DomainError('AI_UNAVAILABLE', 'The Anthropic API key was refused. Check ANTHROPIC_API_KEY.', 503);

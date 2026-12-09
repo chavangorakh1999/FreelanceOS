@@ -98,9 +98,9 @@ describe('meetings: transcripts become AI drafts', () => {
     expect(call.headers.authorization).toBe('Bearer sk-ant-test');
     expect(String(call.headers['anthropic-beta'])).toContain('server-side-fallback-2026-07-01');
     expect(body).toMatchObject({ model: 'claude-opus-5-5', max_tokens: 16000, fallbacks: 'default', output_config: { effort: 'high', format: { type: 'json_schema' } } });
-    expect(body.system[0].cache_control).toEqual({ type: 'ephemeral' });
+    expect(body.messages[0].content[0].cache_control).toEqual({ type: 'ephemeral' }); // caches instructions + transcript, for redrafts
     expect(body.output_config.format.schema.additionalProperties).toBe(false);
-    expect(body.messages[0].content).toContain('<transcript>\nPriya: We sell tea');
+    expect(body.messages[0].content[0].text).toContain('<transcript>\nPriya: We sell tea');
     expect(body.thinking).toBeUndefined(); // Opus 5.5 always thinks; effort is the control
 
     // The requirements become a PDF the freelancer can preview and send.
@@ -136,7 +136,7 @@ describe('meetings: transcripts become AI drafts', () => {
     await http().patch(`/meetings/${m.id}`).set(bearer(token)).send({ speakerNames: { speaker_1: 'Priya', 'bad key': 'x' } }).expect(200);
     await http().post(`/meetings/${m.id}/drafts/PROPOSAL_BREAKDOWN`).set(bearer(token)).expect(200);
     await svc.settle();
-    const prompt = JSON.parse(ai.seen.find((s) => s.path.startsWith('/v1/messages'))!.body.toString()).messages[0].content as string;
+    const prompt = JSON.parse(ai.seen.find((s) => s.path.startsWith('/v1/messages'))!.body.toString()).messages[0].content[0].text as string;
     expect(prompt).toContain('[0:01] Priya: We need UPI and cards.');
     expect(prompt).toContain('[1:12] Speaker 1: Sure.');
     expect((await get(m.id)).speakerNames).toEqual({ speaker_1: 'Priya' });
