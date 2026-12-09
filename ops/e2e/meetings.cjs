@@ -128,7 +128,9 @@ const fake = http.createServer((req, res) => {
   assert(md.startsWith('# Online store for Clay & Co') && md.includes('### Must have'), 'markdown copied');
   ok('copied as Markdown');
   await p.getByRole('button', { name: 'Preview PDF' }).click();
-  await p.locator('dialog[open] iframe').waitFor({ timeout: 20000 }); await p.waitForTimeout(800);
+  // Browsers without a PDF viewer (CI's headless build) get Open / Download instead of the frame; both mean the PDF loaded.
+  await p.locator('dialog[open]').locator('iframe, :text("can’t show PDFs")').first().waitFor({ timeout: 20000 }); await p.waitForTimeout(800);
+  assert(await p.locator('dialog[open]').getByRole('button', { name: 'Download PDF' }).isEnabled(), 'the PDF loaded');
   await p.locator('dialog[open]').screenshot({ path: `${out}/03-requirements-pdf.png` });
   await p.locator('dialog[open]').getByRole('button', { name: 'Close' }).first().click();
   ok('requirements PDF previews');
