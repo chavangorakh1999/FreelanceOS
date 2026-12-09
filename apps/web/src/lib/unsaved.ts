@@ -52,9 +52,7 @@ export type Flush = () => Promise<boolean>;
 
 /** Lets something outside a draft editor (the PDF preview) save its edits first, so the preview matches the screen. */
 export function useFlushInto(ref: MutableRefObject<Flush | null> | undefined, current: string, saved: string, save: (body: string) => Promise<unknown>, blank: boolean) {
-  useEffect(() => {
-    if (!ref) return;
-    ref.current = async () => { if (current === saved) return true; if (blank) return false; await save(current); return true; };
-    return () => { ref.current = null; };
-  });
+  // Kept current on every render; cleared only on unmount (a per-render cleanup would leave it empty while a sibling's effect runs).
+  useEffect(() => { if (ref) ref.current = async () => { if (current === saved) return true; if (blank) return false; await save(current); return true; }; });
+  useEffect(() => () => { if (ref) ref.current = null; }, [ref]);
 }
